@@ -19,17 +19,10 @@ export function AboutPageView({
             <AboutFashionImage />
           </div>
         </div>
+      </section>
 
-        <div className="mt-12 sm:mt-14 lg:mt-16">
-          <VisitUs
-            addressLine1={settings.addressLine1}
-            city={settings.city}
-            province={settings.province}
-            country={settings.country}
-            phone={settings.phone}
-            email={settings.email}
-          />
-        </div>
+      <section className="border-t border-[#E4DDD1] bg-[#F9F6F0] px-5 py-12 sm:px-8 sm:py-14 lg:px-12 lg:py-16 xl:px-16">
+        <VisitUs settings={settings} />
       </section>
     </main>
   );

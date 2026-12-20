@@ -278,9 +278,11 @@ export default function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-serif text-3xl text-[#003F2D]">Products</h1>
+          <h1 className="font-serif text-2xl text-[#003F2D] sm:text-3xl">
+            Products
+          </h1>
           <div className="mt-3 h-px w-10 bg-[#C49A36]" />
           <p className="mt-3 text-sm text-[#6B726E]">
             Manage your products and inventory.
@@ -288,14 +290,14 @@ export default function AdminProductsPage() {
         </div>
         <Link
           href="/admin/products/new"
-          className="inline-flex h-11 items-center gap-2 bg-[#003F2D] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#0B513B]"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 bg-[#003F2D] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#0B513B] sm:w-auto"
         >
           <Plus className="h-4 w-4" />
           Add product
         </Link>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <SummaryCard label="Total products" value={summary?.total ?? "—"} />
         <SummaryCard label="Published" value={summary?.published ?? "—"} />
         <SummaryCard label="Low stock" value={summary?.lowStock ?? "—"} />
@@ -404,7 +406,136 @@ export default function AdminProductsPage() {
         </p>
       ) : null}
 
-      <div className="overflow-x-auto border border-[#E5DFD4] bg-white">
+      {productsQuery.isLoading ? (
+        <div className="space-y-3 md:hidden">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={`mobile-sk-${index}`}
+              className="h-28 animate-pulse border border-[#E5DFD4] bg-white"
+            />
+          ))}
+        </div>
+      ) : products.length === 0 ? (
+        <p className="border border-[#E5DFD4] bg-white px-4 py-8 text-sm text-[#6B726E] md:hidden">
+          No products match these filters.
+        </p>
+      ) : (
+        <div className="space-y-3 md:hidden">
+          {products.map((product) => {
+            const image = mediaUrl(product.primaryImageUrl);
+            return (
+              <article
+                key={product.id}
+                className="border border-[#E5DFD4] bg-white p-3"
+              >
+                <div className="flex gap-3">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={selected.includes(product.id)}
+                    onChange={() => toggleOne(product.id)}
+                    aria-label={`Select ${product.name}`}
+                  />
+                  <div className="relative h-16 w-14 shrink-0 overflow-hidden bg-[#FAF7F0]">
+                    {image ? (
+                      <Image
+                        src={image}
+                        alt={product.name}
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
+                    ) : null}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/admin/products/${product.id}`}
+                      className="font-medium text-[#003F2D] hover:underline"
+                    >
+                      {product.name}
+                    </Link>
+                    <p className="mt-1 truncate text-xs text-[#6B726E]">
+                      {product.sku} · {product.categoryName}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium text-[#003F2D]">
+                        {formatCad(product.priceCents)}
+                      </span>
+                      <span className="text-xs text-[#6B726E]">
+                        {product.stockQuantity} available
+                      </span>
+                      <InventoryBadge status={product.inventoryStatus} />
+                      <StatusBadge status={product.status} />
+                    </div>
+                  </div>
+                </div>
+                <div
+                  className="relative mt-3 flex items-center gap-1 border-t border-[#E5DFD4] pt-3"
+                  ref={menuOpenId === product.id ? menuRef : undefined}
+                >
+                  <IconAction
+                    href={`/admin/products/${product.id}`}
+                    label="Edit product"
+                    icon={Pencil}
+                  />
+                  <IconButton
+                    label="Manage stock"
+                    icon={Package}
+                    onClick={() => setStockTarget(product)}
+                  />
+                  <IconAction
+                    href={`/products/${product.slug}`}
+                    label="View product"
+                    icon={ExternalLink}
+                    external
+                  />
+                  <button
+                    type="button"
+                    aria-label="More actions"
+                    title="More actions"
+                    onClick={() =>
+                      setMenuOpenId((current) =>
+                        current === product.id ? null : product.id
+                      )
+                    }
+                    className="rounded p-1.5 text-[#003F2D] hover:bg-[#FAF7F0]"
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </button>
+                  {menuOpenId === product.id ? (
+                    <ProductActionsMenu
+                      product={product}
+                      onPublishToggle={() =>
+                        statusMutation.mutate({
+                          id: product.id,
+                          status:
+                            product.status === ProductStatus.PUBLISHED
+                              ? ProductStatus.UNPUBLISHED
+                              : ProductStatus.PUBLISHED,
+                        })
+                      }
+                      onDuplicate={() => duplicateMutation.mutate(product.id)}
+                      onArchive={() => archiveMutation.mutate(product.id)}
+                      onUnpublish={() =>
+                        statusMutation.mutate({
+                          id: product.id,
+                          status: ProductStatus.UNPUBLISHED,
+                        })
+                      }
+                      onDelete={() => {
+                        setMenuOpenId(null);
+                        setDeleteTarget(product);
+                      }}
+                    />
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="hidden overflow-x-auto border border-[#E5DFD4] bg-white md:block">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-[#E5DFD4] bg-[#FAF7F0] text-xs uppercase tracking-[0.12em] text-[#6B726E]">
             <tr>
@@ -497,7 +628,10 @@ export default function AdminProductsPage() {
                       <StatusBadge status={product.status} />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="relative flex items-center gap-1" ref={menuOpenId === product.id ? menuRef : undefined}>
+                      <div
+                        className="relative flex items-center gap-1"
+                        ref={menuOpenId === product.id ? menuRef : undefined}
+                      >
                         <IconAction
                           href={`/admin/products/${product.id}`}
                           label="Edit product"
@@ -528,54 +662,32 @@ export default function AdminProductsPage() {
                           <MoreHorizontal className="h-4 w-4" />
                         </button>
                         {menuOpenId === product.id ? (
-                          <div className="absolute right-0 top-9 z-20 w-44 border border-[#E5DFD4] bg-white py-1 shadow-md">
-                            <MenuItem
-                              icon={UploadCloud}
-                              label={
-                                product.status === ProductStatus.PUBLISHED
-                                  ? "Unpublish"
-                                  : "Publish"
-                              }
-                              onClick={() =>
-                                statusMutation.mutate({
-                                  id: product.id,
-                                  status:
-                                    product.status === ProductStatus.PUBLISHED
-                                      ? ProductStatus.UNPUBLISHED
-                                      : ProductStatus.PUBLISHED,
-                                })
-                              }
-                            />
-                            <MenuItem
-                              icon={Copy}
-                              label="Duplicate"
-                              onClick={() => duplicateMutation.mutate(product.id)}
-                            />
-                            <MenuItem
-                              icon={Archive}
-                              label="Archive"
-                              onClick={() => archiveMutation.mutate(product.id)}
-                            />
-                            <MenuItem
-                              icon={EyeOff}
-                              label="Unpublish"
-                              onClick={() =>
-                                statusMutation.mutate({
-                                  id: product.id,
-                                  status: ProductStatus.UNPUBLISHED,
-                                })
-                              }
-                            />
-                            <MenuItem
-                              icon={Trash2}
-                              label="Delete"
-                              danger
-                              onClick={() => {
-                                setMenuOpenId(null);
-                                setDeleteTarget(product);
-                              }}
-                            />
-                          </div>
+                          <ProductActionsMenu
+                            product={product}
+                            onPublishToggle={() =>
+                              statusMutation.mutate({
+                                id: product.id,
+                                status:
+                                  product.status === ProductStatus.PUBLISHED
+                                    ? ProductStatus.UNPUBLISHED
+                                    : ProductStatus.PUBLISHED,
+                              })
+                            }
+                            onDuplicate={() =>
+                              duplicateMutation.mutate(product.id)
+                            }
+                            onArchive={() => archiveMutation.mutate(product.id)}
+                            onUnpublish={() =>
+                              statusMutation.mutate({
+                                id: product.id,
+                                status: ProductStatus.UNPUBLISHED,
+                              })
+                            }
+                            onDelete={() => {
+                              setMenuOpenId(null);
+                              setDeleteTarget(product);
+                            }}
+                          />
                         ) : null}
                       </div>
                     </td>
@@ -633,7 +745,7 @@ export default function AdminProductsPage() {
       ) : null}
 
       {toast ? (
-        <div className="fixed bottom-6 right-6 z-50 border border-[#C49A36]/50 bg-white px-4 py-3 text-sm text-[#003F2D] shadow-md">
+        <div className="fixed bottom-4 left-4 right-4 z-50 border border-[#C49A36]/50 bg-white px-4 py-3 text-sm text-[#003F2D] shadow-md sm:left-auto sm:right-6 sm:bottom-6 sm:w-auto">
           {toast}
         </div>
       ) : null}
@@ -649,11 +761,45 @@ function SummaryCard({
   value: string | number;
 }) {
   return (
-    <div className="border border-[#E5DFD4] bg-white px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B726E]">
+    <div className="border border-[#E5DFD4] bg-white px-3 py-3 sm:px-4 sm:py-4">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6B726E] sm:text-[11px]">
         {label}
       </p>
-      <p className="mt-2 font-serif text-3xl text-[#003F2D]">{value}</p>
+      <p className="mt-2 font-serif text-2xl text-[#003F2D] sm:text-3xl">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function ProductActionsMenu({
+  product,
+  onPublishToggle,
+  onDuplicate,
+  onArchive,
+  onUnpublish,
+  onDelete,
+}: {
+  product: AdminProductRow;
+  onPublishToggle: () => void;
+  onDuplicate: () => void;
+  onArchive: () => void;
+  onUnpublish: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="absolute right-0 top-9 z-20 w-44 border border-[#E5DFD4] bg-white py-1 shadow-md">
+      <MenuItem
+        icon={UploadCloud}
+        label={
+          product.status === ProductStatus.PUBLISHED ? "Unpublish" : "Publish"
+        }
+        onClick={onPublishToggle}
+      />
+      <MenuItem icon={Copy} label="Duplicate" onClick={onDuplicate} />
+      <MenuItem icon={Archive} label="Archive" onClick={onArchive} />
+      <MenuItem icon={EyeOff} label="Unpublish" onClick={onUnpublish} />
+      <MenuItem icon={Trash2} label="Delete" danger onClick={onDelete} />
     </div>
   );
 }

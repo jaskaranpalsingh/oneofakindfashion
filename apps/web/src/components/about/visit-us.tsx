@@ -1,7 +1,20 @@
 "use client";
 
-import { Mail, MapPin, Phone } from "lucide-react";
+import {
+  Clock,
+  Mail,
+  MapPin,
+  Navigation,
+  Phone,
+} from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
+import { StoreMap } from "@/components/about/store-map";
+import type { PublicStoreSettings } from "@/lib/store-settings";
+import {
+  formatStoreAddress,
+  resolveMapsDirectionsUrl,
+  resolveMapsEmbedUrl,
+} from "@/lib/store-settings";
 import { cn } from "@/lib/utils";
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -10,178 +23,225 @@ function telHref(phone: string) {
   return `tel:${phone.replace(/[^\d+]/g, "")}`;
 }
 
-function mapsHref(
-  addressLine1: string,
-  city: string,
-  province: string,
-  country: string
-) {
-  const query = encodeURIComponent(
-    `${addressLine1}, ${city}, ${province}, ${country}`
-  );
-  return `https://www.google.com/maps/search/?api=1&query=${query}`;
-}
-
-export function VisitUs({
-  addressLine1,
-  city,
-  province,
-  country,
-  phone,
-  email,
-}: {
-  addressLine1: string;
-  city: string;
-  province: string;
-  country: string;
-  phone: string;
-  email: string;
-}) {
+export function VisitUs({ settings }: { settings: PublicStoreSettings }) {
   const reduceMotion = useReducedMotion();
 
-  const items = [
+  const storeName = settings.storeName?.trim() || "ONE OF A KIND FASHION";
+  const phone = settings.phone;
+  const email = settings.email;
+  const openingHours = settings.openingHours?.trim() || "";
+  const addressLines = [
+    settings.addressLine1,
+    [
+      [settings.city, settings.province].filter(Boolean).join(", "),
+      settings.postalCode,
+    ]
+      .filter(Boolean)
+      .join(" ") + (settings.country ? `, ${settings.country}` : ""),
+  ];
+  const fullAddress = formatStoreAddress(settings);
+  const embedUrl = resolveMapsEmbedUrl(settings);
+  const directionsUrl = resolveMapsDirectionsUrl(settings);
+
+  const contactItems = [
     {
       key: "address",
       icon: MapPin,
-      href: mapsHref(addressLine1, city, province, country),
+      label: "Address",
+      href: directionsUrl,
       external: true,
-      label: `Open address in Google Maps: ${addressLine1}, ${city}, ${province}, ${country}`,
       content: (
         <>
-          <span className="block">{addressLine1}</span>
-          <span className="block">
-            {city}, {province}, {country}
-          </span>
+          <span className="block font-medium text-[#003F2D]">{storeName}</span>
+          {addressLines.map((line) => (
+            <span key={line} className="block">
+              {line}
+            </span>
+          ))}
         </>
       ),
     },
     {
       key: "phone",
       icon: Phone,
+      label: "Phone",
       href: telHref(phone),
       external: false,
-      label: `Call ${phone}`,
       content: phone,
     },
     {
       key: "email",
       icon: Mail,
+      label: "Email",
       href: `mailto:${email}`,
       external: false,
-      label: `Email ${email}`,
       content: email,
     },
-  ] as const;
+    ...(openingHours
+      ? [
+          {
+            key: "hours",
+            icon: Clock,
+            label: "Hours",
+            href: null as string | null,
+            external: false,
+            content: openingHours,
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <motion.section
-      aria-labelledby="visit-us-heading"
-      initial={reduceMotion ? false : { opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.3 }}
-      transition={{
-        duration: reduceMotion ? 0 : 0.7,
-        ease,
-      }}
-      className={cn(
-        "mx-auto w-full max-w-[1600px] rounded-2xl border border-[#E8E1D8] bg-white",
-        "px-6 py-6 shadow-[0_8px_28px_rgba(6,78,59,0.06)] transition-[box-shadow] duration-300",
-        "hover:shadow-[0_12px_34px_rgba(6,78,59,0.1)]",
-        "sm:px-8 sm:py-8 lg:px-10 lg:py-10"
-      )}
-    >
-      <div className="flex flex-col lg:flex-row lg:items-center">
-        {/* Heading */}
+    <section aria-labelledby="visit-us-heading" className="w-full">
+      <div className="mx-auto grid w-full max-w-[1400px] grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,0.4fr)_minmax(0,0.6fr)] lg:gap-12 xl:gap-14">
+        {/* Left: contact */}
         <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.5 }}
-          transition={{
-            duration: reduceMotion ? 0 : 0.55,
-            delay: reduceMotion ? 0 : 0.05,
-            ease,
-          }}
-          className="shrink-0 border-b border-[#E8E1D8] pb-5 lg:w-[9.5rem] lg:border-b-0 lg:pb-0 lg:pr-8 xl:w-[10.5rem] xl:pr-10"
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: reduceMotion ? 0 : 0.45, ease }}
         >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#B88A30]">
+            Our location
+          </p>
           <h2
             id="visit-us-heading"
-            className="font-serif text-[28px] leading-none text-[#064E3B] sm:text-[30px] lg:text-[32px]"
+            className="mt-3 font-serif text-[2rem] leading-tight tracking-[-0.02em] text-[#003F2D] sm:text-[2.35rem]"
           >
-            Visit Us
+            Visit Our Boutique
           </h2>
           <motion.span
             aria-hidden
-            className="mt-3 block h-px w-10 origin-left bg-[#C49A32]"
+            className="mt-4 block h-px w-14 origin-left bg-[#B88A30]"
             initial={reduceMotion ? false : { scaleX: 0 }}
             whileInView={{ scaleX: 1 }}
             viewport={{ once: true, amount: 0.8 }}
             transition={{
-              duration: reduceMotion ? 0 : 0.8,
-              delay: reduceMotion ? 0 : 0.2,
+              duration: reduceMotion ? 0 : 0.5,
+              delay: reduceMotion ? 0 : 0.12,
               ease,
             }}
           />
-        </motion.div>
+          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-[#333333]">
+            Discover our collection of traditional clothing, elegant bridal wear
+            and jewellery at our Edmonton boutique.
+          </p>
 
-        {/* Contact items */}
-        <div className="grid flex-1 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item, index) => {
-            const Icon = item.icon;
-            const isLast = index === items.length - 1;
-
-            return (
-              <motion.div
-                key={item.key}
-                initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.4 }}
-                transition={{
-                  duration: reduceMotion ? 0 : 0.55,
-                  delay: reduceMotion ? 0 : 0.15 + index * 0.1,
-                  ease,
-                }}
-                className={cn(
-                  "border-[#E8E1D8] py-5",
-                  !isLast && "border-b sm:border-b-0",
-                  // Tablet: 2 columns with dividers
-                  index === 0 && "sm:border-r sm:pr-6",
-                  index === 1 && "sm:pl-6 sm:border-b sm:pb-5 lg:border-b-0 lg:pb-5",
-                  index === 2 && "sm:col-span-2 sm:pt-5 lg:col-span-1 lg:pt-5 lg:pl-0",
-                  // Desktop: vertical dividers from heading
-                  "lg:border-l lg:border-b-0 lg:px-6 lg:py-0 xl:px-8",
-                  index === 2 && "lg:pr-0"
-                )}
-              >
-                <a
-                  href={item.href}
-                  target={item.external ? "_blank" : undefined}
-                  rel={item.external ? "noopener noreferrer" : undefined}
-                  aria-label={item.label}
-                  className={cn(
-                    "group flex items-start gap-3 text-[14px] leading-relaxed text-[#181818]",
-                    "transition-colors duration-[220ms] hover:text-[#064E3B]",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C49A32] focus-visible:ring-offset-2 focus-visible:ring-offset-white"
-                  )}
-                >
+          <ul className="mt-8 space-y-5">
+            {contactItems.map((item, index) => {
+              const Icon = item.icon;
+              const body = (
+                <>
                   <Icon
-                    className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#064E3B] transition duration-[220ms] group-hover:-translate-y-0.5 group-hover:text-[#C49A32] motion-reduce:transform-none"
-                    strokeWidth={1.6}
+                    className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#003F2D]"
+                    strokeWidth={1.5}
                     aria-hidden
                   />
-                  <span
-                    className={cn(
-                      "min-w-0",
-                      item.key === "email" && "break-all sm:break-words"
-                    )}
-                  >
+                  <span className="min-w-0 text-[14px] leading-relaxed text-[#333333]">
+                    <span className="sr-only">{item.label}: </span>
                     {item.content}
                   </span>
-                </a>
-              </motion.div>
-            );
-          })}
-        </div>
+                </>
+              );
+
+              return (
+                <motion.li
+                  key={item.key}
+                  initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.4 }}
+                  transition={{
+                    duration: reduceMotion ? 0 : 0.4,
+                    delay: reduceMotion ? 0 : 0.08 + index * 0.07,
+                    ease,
+                  }}
+                >
+                  {item.href ? (
+                    <a
+                      href={item.href}
+                      target={item.external ? "_blank" : undefined}
+                      rel={item.external ? "noopener noreferrer" : undefined}
+                      className={cn(
+                        "flex items-start gap-3 transition-colors duration-300",
+                        "hover:text-[#003F2D]",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B88A30] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F9F6F0]",
+                        item.key === "email" && "break-all sm:break-words"
+                      )}
+                    >
+                      {body}
+                    </a>
+                  ) : (
+                    <div className="flex items-start gap-3">{body}</div>
+                  )}
+                </motion.li>
+              );
+            })}
+          </ul>
+
+          <motion.div
+            className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap"
+            initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.5 }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.4,
+              delay: reduceMotion ? 0 : 0.28,
+              ease,
+            }}
+          >
+            <a
+              href={directionsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                "group inline-flex h-12 items-center justify-center gap-2 bg-[#003F2D] px-6",
+                "text-[11px] font-semibold uppercase tracking-[0.16em] text-white",
+                "transition-colors duration-300 hover:bg-[#0B513B]",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B88A30] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F9F6F0]",
+                "w-full sm:w-auto"
+              )}
+            >
+              <Navigation
+                className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-[3px] motion-reduce:transform-none"
+                strokeWidth={1.6}
+                aria-hidden
+              />
+              Get Directions
+            </a>
+            <a
+              href={telHref(phone)}
+              className={cn(
+                "inline-flex h-12 items-center justify-center gap-2 border border-[#003F2D] bg-transparent px-6",
+                "text-[11px] font-semibold uppercase tracking-[0.16em] text-[#003F2D]",
+                "transition-colors duration-300 hover:bg-[#003F2D] hover:text-white",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B88A30] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F9F6F0]",
+                "w-full sm:w-auto"
+              )}
+            >
+              <Phone className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+              Call Us
+            </a>
+          </motion.div>
+        </motion.div>
+
+        {/* Right: map — load eagerly (coords embed); skeleton until ready */}
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, x: 20 }}
+          whileInView={{ opacity: 1, x: 0 }}
+          viewport={{ once: true, amount: 0.15, margin: "120px 0px" }}
+          transition={{
+            duration: reduceMotion ? 0 : 0.4,
+            ease,
+          }}
+          className="w-full"
+        >
+          <StoreMap
+            title={`Map showing ${storeName} at ${fullAddress}`}
+            embedUrl={embedUrl}
+            directionsUrl={directionsUrl}
+          />
+        </motion.div>
       </div>
-    </motion.section>
+    </section>
   );
 }

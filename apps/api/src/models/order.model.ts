@@ -106,6 +106,10 @@ const orderSchema = new Schema(
     ],
     stripeCheckoutSessionId: { type: String, index: true, sparse: true },
     stripePaymentIntentId: { type: String, index: true, sparse: true },
+    /** Non-sensitive label only, e.g. "Card (Visa)" — never card numbers. */
+    paymentMethodLabel: String,
+    /** Provider reference (Stripe PaymentIntent id or dev payment id). */
+    paymentReference: String,
     trackingNumber: String,
     trackingUrl: String,
     shippingCarrier: String,

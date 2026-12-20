@@ -46,6 +46,8 @@ export default function AccountOverviewPage() {
           `${getApiBaseUrl()}/api/v1/account/overview`,
           { credentials: "include" }
         );
+        // Logged-out users are redirected to login by AccountShell.
+        if (response.status === 401) return;
         const json = await response.json();
         if (!response.ok || !json.success) {
           throw new Error(json?.error?.message ?? "Failed to load account");

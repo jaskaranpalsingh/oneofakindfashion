@@ -68,7 +68,9 @@ export default function AdminInventoryPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-3xl text-[#003F2D]">Inventory</h1>
+        <h1 className="font-serif text-2xl text-[#003F2D] sm:text-3xl">
+          Inventory
+        </h1>
         <p className="mt-1 text-sm text-[#6B726E]">
           Live stock from product variants in MongoDB · updates every 20s
         </p>
@@ -80,7 +82,7 @@ export default function AdminInventoryPage() {
         </p>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
         <Stat label="Total SKUs" value={summary?.totalSkus ?? "—"} />
         <Stat label="Available units" value={summary?.availableUnits ?? "—"} />
         <Stat label="Reserved" value={reservedTotal} />
@@ -88,17 +90,17 @@ export default function AdminInventoryPage() {
         <Stat label="Out of stock" value={summary?.outOfStockSkus ?? "—"} />
       </div>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <input
           value={q}
           onChange={(event) => setQ(event.target.value)}
           placeholder="Search SKU or product name"
-          className="min-w-[16rem] flex-1 border border-[#E5DFD4] bg-white px-3 py-2 text-sm"
+          className="w-full border border-[#E5DFD4] bg-white px-3 py-2 text-sm"
         />
         <select
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}
-          className="border border-[#E5DFD4] bg-white px-3 py-2 text-sm"
+          className="w-full border border-[#E5DFD4] bg-white px-3 py-2 text-sm sm:w-auto"
         >
           <option value="all">All statuses</option>
           <option value="in_stock">In stock</option>
@@ -107,7 +109,87 @@ export default function AdminInventoryPage() {
         </select>
       </div>
 
-      <div className="overflow-x-auto border border-[#E5DFD4] bg-white">
+      {inventoryQuery.isLoading ? (
+        <div className="space-y-3 md:hidden">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={`inv-sk-${index}`}
+              className="h-28 animate-pulse border border-[#E5DFD4] bg-white"
+            />
+          ))}
+        </div>
+      ) : sorted.length === 0 ? (
+        <p className="border border-[#E5DFD4] bg-white px-4 py-8 text-sm text-[#6B726E] md:hidden">
+          No inventory rows match these filters.
+        </p>
+      ) : (
+        <div className="space-y-3 md:hidden">
+          {sorted.map((item) => (
+            <article
+              key={item.variantId}
+              className="border border-[#E5DFD4] bg-white p-4"
+            >
+              <p className="font-medium text-[#003F2D]">{item.productName}</p>
+              <p className="mt-1 truncate text-xs text-[#6B726E]">
+                {item.variantSku}
+              </p>
+              <p className="mt-1 text-xs text-[#6B726E]">
+                {[item.options.size, item.options.colour]
+                  .filter(Boolean)
+                  .join(" · ") || "—"}
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="border border-[#E5DFD4] px-2 py-2">
+                  <p className="text-[#6B726E]">Physical</p>
+                  <p className="mt-1 font-medium text-[#003F2D]">
+                    {item.stockQuantity}
+                  </p>
+                </div>
+                <div className="border border-[#E5DFD4] px-2 py-2">
+                  <p className="text-[#6B726E]">Reserved</p>
+                  <p className="mt-1 font-medium text-[#003F2D]">
+                    {item.reservedQuantity ?? 0}
+                  </p>
+                </div>
+                <div className="border border-[#E5DFD4] px-2 py-2">
+                  <p className="text-[#6B726E]">Available</p>
+                  <p className="mt-1 font-medium text-[#003F2D]">
+                    {item.availableQuantity}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <span
+                  className={cn(
+                    "inline-flex rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em]",
+                    item.status === "out_of_stock" && "bg-red-50 text-red-700",
+                    item.status === "low_stock" && "bg-amber-50 text-amber-800",
+                    item.status === "in_stock" && "bg-emerald-50 text-emerald-800"
+                  )}
+                >
+                  {item.status.replaceAll("_", " ")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStockTarget({
+                      productId: item.productId,
+                      productName: item.productName,
+                      variantId: item.variantId,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#003F2D]"
+                >
+                  <Package className="h-3.5 w-3.5" />
+                  Manage
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <div className="hidden overflow-x-auto border border-[#E5DFD4] bg-white md:block">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-[#E5DFD4] bg-[#FAF7F0] text-xs uppercase tracking-[0.12em] text-[#6B726E]">
             <tr>
@@ -199,11 +281,13 @@ export default function AdminInventoryPage() {
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="border border-[#E5DFD4] bg-white px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B726E]">
+    <div className="border border-[#E5DFD4] bg-white px-3 py-3 sm:px-4 sm:py-4">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6B726E] sm:text-[11px]">
         {label}
       </p>
-      <p className="mt-2 font-serif text-3xl text-[#003F2D]">{value}</p>
+      <p className="mt-2 font-serif text-2xl text-[#003F2D] sm:text-3xl">
+        {value}
+      </p>
     </div>
   );
 }

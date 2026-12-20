@@ -1,5 +1,6 @@
 import { env } from "../config/env";
-import { logger } from "../utils/logger";
+import { sendMail } from "./mail.transport";
+import { escapeHtml } from "./order-notification-email";
 
 export type OrderConfirmationEmailInput = {
   to: string;
@@ -35,26 +36,30 @@ function buildHtml(input: OrderConfirmationEmailInput) {
     .map((item) => {
       const opts = Object.entries(item.options ?? {})
         .filter(([, v]) => Boolean(v))
-        .map(([k, v]) => `${k}: ${v}`)
+        .map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`)
         .join(", ");
-      return `<li><strong>${item.productName}</strong> × ${item.quantity}${
+      return `<li><strong>${escapeHtml(item.productName)}</strong> × ${item.quantity}${
         opts ? ` <span style="color:#6F746E">(${opts})</span>` : ""
-      } · SKU ${item.sku}</li>`;
+      } · SKU ${escapeHtml(item.sku)}</li>`;
     })
     .join("");
 
   const address =
     input.shippingMethod === "local_pickup"
-      ? "Local pickup — 1283 Millbourne Road East NW, Edmonton, Alberta"
-      : [
-          input.shippingAddress?.line1,
-          input.shippingAddress?.city,
-          input.shippingAddress?.province,
-          input.shippingAddress?.postalCode,
-          input.shippingAddress?.country,
-        ]
-          .filter(Boolean)
-          .join(", ");
+      ? "Local pickup — 1283 Millbourne Rd E Northwest, Edmonton, AB T6K 0W5"
+      : escapeHtml(
+          [
+            input.shippingAddress?.line1,
+            input.shippingAddress?.city,
+            input.shippingAddress?.province,
+            input.shippingAddress?.postalCode,
+            input.shippingAddress?.country,
+          ]
+            .filter(Boolean)
+            .join(", ")
+        );
+  const customerName = escapeHtml(input.customerName);
+  const orderNumber = escapeHtml(input.orderNumber);
 
   return `<!DOCTYPE html>
 <html>
@@ -65,8 +70,8 @@ function buildHtml(input: OrderConfirmationEmailInput) {
       <h1 style="margin:12px 0 0;font-weight:400;font-size:28px">Thank you for your order</h1>
     </div>
     <div style="padding:24px">
-      <p style="margin:0 0 8px;font-family:sans-serif;font-size:14px;color:#6F746E">Hi ${input.customerName},</p>
-      <p style="margin:0 0 16px;font-family:sans-serif;font-size:14px;color:#6F746E">We've received your order <strong style="color:#003F2D">${input.orderNumber}</strong>.</p>
+      <p style="margin:0 0 8px;font-family:sans-serif;font-size:14px;color:#6F746E">Hi ${customerName},</p>
+      <p style="margin:0 0 16px;font-family:sans-serif;font-size:14px;color:#6F746E">We've received your order <strong style="color:#003F2D">${orderNumber}</strong>.</p>
       <ul style="padding-left:18px;font-family:sans-serif;font-size:14px;line-height:1.6">${lines}</ul>
       <p style="margin:16px 0 0;font-family:sans-serif;font-size:15px;color:#003F2D"><strong>Amount paid: ${formatCad(input.totalCents)}</strong></p>
       <p style="margin:12px 0 0;font-family:sans-serif;font-size:13px;color:#6F746E">Delivery: ${address}</p>
@@ -76,50 +81,22 @@ function buildHtml(input: OrderConfirmationEmailInput) {
 </html>`;
 }
 
-/**
- * Sends order confirmation when EMAIL_PROVIDER_KEY + EMAIL_FROM are set.
- * Uses Resend-compatible HTTP API. Never pretends success when unconfigured.
- */
+export function renderOrderConfirmationEmail(input: OrderConfirmationEmailInput) {
+  return {
+    subject: `Order confirmed · ${input.orderNumber}`,
+    html: buildHtml(input),
+  };
+}
+
 export async function sendOrderConfirmationEmail(
   input: OrderConfirmationEmailInput
 ): Promise<{ sent: boolean; reason?: string }> {
-  if (!env.integrations.emailConfigured) {
-    logger.warn("Order confirmation email skipped — email provider not configured", {
-      orderNumber: input.orderNumber,
-      to: input.to,
-    });
-    return { sent: false, reason: "EMAIL_NOT_CONFIGURED" };
-  }
-
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.EMAIL_PROVIDER_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: env.EMAIL_FROM,
-      to: [input.to],
-      subject: `Order confirmed · ${input.orderNumber}`,
-      html: buildHtml(input),
-    }),
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    logger.error("Order confirmation email failed", {
-      orderNumber: input.orderNumber,
-      status: response.status,
-      body,
-    });
-    return { sent: false, reason: "EMAIL_PROVIDER_ERROR" };
-  }
-
-  logger.info("Order confirmation email sent", {
-    orderNumber: input.orderNumber,
+  return sendMail({
     to: input.to,
+    subject: `Order confirmed · ${input.orderNumber}`,
+    html: buildHtml(input),
+    logKey: "Order confirmation email",
   });
-  return { sent: true };
 }
 
 export type OrderShippedEmailInput = {
@@ -143,14 +120,6 @@ export type OrderShippedEmailInput = {
 export async function sendOrderShippedEmail(
   input: OrderShippedEmailInput
 ): Promise<{ sent: boolean; reason?: string }> {
-  if (!env.integrations.emailConfigured) {
-    logger.warn("Shipping email skipped — email provider not configured", {
-      orderNumber: input.orderNumber,
-      to: input.to,
-    });
-    return { sent: false, reason: "EMAIL_NOT_CONFIGURED" };
-  }
-
   const address = [
     input.shippingAddress?.line1,
     input.shippingAddress?.city,
@@ -163,15 +132,16 @@ export async function sendOrderShippedEmail(
   const items = input.items
     .map(
       (item) =>
-        `<li><strong>${item.productName}</strong> × ${item.quantity} · SKU ${item.sku}</li>`
+        `<li><strong>${escapeHtml(item.productName)}</strong> × ${item.quantity} · SKU ${escapeHtml(item.sku)}</li>`
     )
     .join("");
 
-  const track =
+  const track = escapeHtml(
     input.trackingUrl ||
-    (input.trackingNumber
-      ? `Tracking number: ${input.trackingNumber}`
-      : "Tracking details will follow when available.");
+      (input.trackingNumber
+        ? `Tracking number: ${input.trackingNumber}`
+        : "Tracking details will follow when available.")
+  );
 
   const html = `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#FFF9F0;font-family:Georgia,serif;color:#202820">
   <div style="max-width:560px;margin:32px auto;background:#fff;border:1px solid #E8E2D2">
@@ -180,39 +150,23 @@ export async function sendOrderShippedEmail(
       <h1 style="margin:12px 0 0;font-weight:400;font-size:28px">Your order has shipped</h1>
     </div>
     <div style="padding:24px;font-family:sans-serif;font-size:14px;color:#6F746E">
-      <p>Hi ${input.customerName},</p>
-      <p>Order <strong style="color:#003F2D">${input.orderNumber}</strong> is on its way.</p>
+      <p>Hi ${escapeHtml(input.customerName)},</p>
+      <p>Order <strong style="color:#003F2D">${escapeHtml(input.orderNumber)}</strong> is on its way.</p>
       <ul style="padding-left:18px;line-height:1.6">${items}</ul>
-      <p>Carrier: ${input.shippingCarrier || "As arranged"}</p>
+      <p>Carrier: ${escapeHtml(input.shippingCarrier || "As arranged")}</p>
       <p>${track}</p>
-      <p>Ship to: ${address || "Canada"}</p>
+      <p>Ship to: ${escapeHtml(address || "Canada")}</p>
       <p style="margin-top:20px"><a href="${env.WEB_ORIGIN}/track-order?order=${encodeURIComponent(input.orderNumber)}" style="display:inline-block;background:#003F2D;color:#fff;padding:12px 18px;text-decoration:none;letter-spacing:0.12em;font-size:11px;text-transform:uppercase">Track order</a></p>
       <p style="margin-top:16px">Questions? Reply to this email or call our boutique.</p>
     </div>
   </div></body></html>`;
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.EMAIL_PROVIDER_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: env.EMAIL_FROM,
-      to: [input.to],
-      subject: `Shipped · ${input.orderNumber}`,
-      html,
-    }),
+  return sendMail({
+    to: input.to,
+    subject: `Shipped · ${input.orderNumber}`,
+    html,
+    logKey: "Shipping email",
   });
-
-  if (!response.ok) {
-    logger.error("Shipping email failed", {
-      orderNumber: input.orderNumber,
-      status: response.status,
-    });
-    return { sent: false, reason: "EMAIL_PROVIDER_ERROR" };
-  }
-  return { sent: true };
 }
 
 export async function sendOrderReadyForPickupEmail(input: {
@@ -220,13 +174,6 @@ export async function sendOrderReadyForPickupEmail(input: {
   orderNumber: string;
   customerName: string;
 }): Promise<{ sent: boolean; reason?: string }> {
-  if (!env.integrations.emailConfigured) {
-    logger.warn("Pickup-ready email skipped — email provider not configured", {
-      orderNumber: input.orderNumber,
-    });
-    return { sent: false, reason: "EMAIL_NOT_CONFIGURED" };
-  }
-
   const html = `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#FFF9F0;font-family:Georgia,serif;color:#202820">
   <div style="max-width:560px;margin:32px auto;background:#fff;border:1px solid #E8E2D2">
     <div style="background:#003F2D;color:#fff;padding:28px 24px">
@@ -234,28 +181,16 @@ export async function sendOrderReadyForPickupEmail(input: {
       <h1 style="margin:12px 0 0;font-weight:400;font-size:28px">Ready for pickup</h1>
     </div>
     <div style="padding:24px;font-family:sans-serif;font-size:14px;color:#6F746E">
-      <p>Hi ${input.customerName},</p>
-      <p>Order <strong style="color:#003F2D">${input.orderNumber}</strong> is ready for collection at 1283 Millbourne Road East NW, Edmonton, Alberta.</p>
+      <p>Hi ${escapeHtml(input.customerName)},</p>
+      <p>Order <strong style="color:#003F2D">${escapeHtml(input.orderNumber)}</strong> is ready for collection at 1283 Millbourne Rd E Northwest, Edmonton, AB T6K 0W5, Canada.</p>
       <p>Please bring your order confirmation and a valid ID.</p>
     </div>
   </div></body></html>`;
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.EMAIL_PROVIDER_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: env.EMAIL_FROM,
-      to: [input.to],
-      subject: `Ready for pickup · ${input.orderNumber}`,
-      html,
-    }),
+  return sendMail({
+    to: input.to,
+    subject: `Ready for pickup · ${input.orderNumber}`,
+    html,
+    logKey: "Pickup-ready email",
   });
-
-  if (!response.ok) {
-    return { sent: false, reason: "EMAIL_PROVIDER_ERROR" };
-  }
-  return { sent: true };
 }

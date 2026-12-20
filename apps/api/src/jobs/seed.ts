@@ -57,6 +57,18 @@ const CATEGORY_TREE = [
       "Designer Sharara Sets",
     ],
   },
+  {
+    name: "Mens",
+    slug: "mens",
+    description: "Kurtas, sherwanis, and Indo-Western styles",
+    imageUrl: "/images/collections/mens.jpg",
+    children: [
+      "Kurtas",
+      "Kurta Pajama Sets",
+      "Sherwanis",
+      "Indo-Western",
+    ],
+  },
 ] as const;
 
 type DemoProduct = {

@@ -1,5 +1,7 @@
 import { DEFAULT_STORE, BRAND } from "@ookf/shared";
+import { z } from "zod";
 import { StoreSettingsModel } from "../models/content.model";
+import { AppError } from "../utils/app-error";
 
 const SETTINGS_KEY = "default";
 
@@ -33,6 +35,13 @@ export async function getStoreSettings() {
     country: settings.country,
     phone: settings.phone,
     email: settings.email,
+    orderNotificationEmail:
+      (settings as { orderNotificationEmail?: string }).orderNotificationEmail ??
+      "",
+    openingHours: (settings as { openingHours?: string }).openingHours ?? "",
+    mapsEmbedUrl: (settings as { mapsEmbedUrl?: string }).mapsEmbedUrl ?? "",
+    mapsDirectionsUrl:
+      (settings as { mapsDirectionsUrl?: string }).mapsDirectionsUrl ?? "",
     currency: settings.currency ?? "CAD",
     announcementBarText: settings.announcementBarText ?? "",
     newArrivalsDays: settings.newArrivalsDays ?? 30,
@@ -84,6 +93,9 @@ export async function updateStoreSettings(input: Record<string, unknown>) {
     "country",
     "phone",
     "email",
+    "openingHours",
+    "mapsEmbedUrl",
+    "mapsDirectionsUrl",
     "currency",
     "announcementBarText",
     "newArrivalsDays",
@@ -99,6 +111,25 @@ export async function updateStoreSettings(input: Record<string, unknown>) {
     if (input[key] !== undefined) {
       patch[key] = input[key];
     }
+  }
+
+  if (input.orderNotificationEmail !== undefined) {
+    const raw = String(input.orderNotificationEmail ?? "").trim();
+    const recipients = raw
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const invalid = recipients.find(
+      (value) => !z.string().email().safeParse(value).success
+    );
+    if (invalid) {
+      throw new AppError(
+        400,
+        "INVALID_NOTIFICATION_EMAIL",
+        `Invalid order notification email: ${invalid}`
+      );
+    }
+    patch.orderNotificationEmail = recipients.join(", ");
   }
 
   await StoreSettingsModel.findOneAndUpdate(

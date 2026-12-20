@@ -8,15 +8,18 @@ import {
   FolderTree,
   LayoutDashboard,
   LogOut,
+  Menu,
   Package,
   Settings,
   ShoppingBag,
   Tags,
   Truck,
   Users,
+  X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { getApiBaseUrl } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -38,12 +41,65 @@ type AuthUser = {
   role: string;
 };
 
+function NavLinks({
+  pathname,
+  onNavigate,
+  compact,
+}: {
+  pathname: string;
+  onNavigate?: () => void;
+  compact?: boolean;
+}) {
+  return (
+    <nav className={cn("flex flex-col gap-1", compact ? "p-3" : "p-3")}>
+      {ADMIN_NAV.map((item) => {
+        const Icon = item.icon;
+        const active =
+          item.href === "/admin"
+            ? pathname === "/admin"
+            : pathname.startsWith(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            className={cn(
+              "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition",
+              active
+                ? "bg-green-emerald text-white"
+                : "text-white/85 hover:bg-green-emerald hover:text-white"
+            )}
+          >
+            <span className="h-4 w-0.5 rounded-full bg-gold/80" />
+            <Icon className="h-4 w-4 shrink-0" />
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const isLogin = pathname === "/admin/login";
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checking, setChecking] = useState(!isLogin);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     if (isLogin) {
@@ -92,6 +148,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       method: "POST",
       credentials: "include",
     });
+    setMobileNavOpen(false);
     router.replace("/admin/login");
   }
 
@@ -123,30 +180,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               Admin Console
             </p>
           </div>
-          <nav className="flex flex-1 flex-col gap-1 p-3">
-            {ADMIN_NAV.map((item) => {
-              const Icon = item.icon;
-              const active =
-                item.href === "/admin"
-                  ? pathname === "/admin"
-                  : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition ${
-                    active
-                      ? "bg-green-emerald text-white"
-                      : "text-white/85 hover:bg-green-emerald hover:text-white"
-                  }`}
-                >
-                  <span className="h-4 w-0.5 rounded-full bg-gold/80" />
-                  <Icon className="h-4 w-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+          <div className="flex-1 overflow-y-auto">
+            <NavLinks pathname={pathname} />
+          </div>
           <div className="space-y-2 border-t border-white/10 p-4 text-xs text-white/70">
             <p className="truncate text-white/90">{user.email}</p>
             <button
@@ -164,29 +200,98 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-16 items-center justify-between border-b border-border bg-white px-4 sm:px-6">
-            <div>
-              <p className="text-sm font-semibold text-green">Store Admin</p>
-              <p className="text-xs text-muted">
-                Signed in as {user.firstName} {user.lastName}
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <Link
-                href="/admin/login"
-                className="text-xs font-semibold uppercase tracking-[0.14em] text-green lg:hidden"
+          <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-white px-3 py-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center border border-border text-green lg:hidden"
+                aria-label={mobileNavOpen ? "Close menu" : "Open menu"}
+                aria-expanded={mobileNavOpen}
+                onClick={() => setMobileNavOpen((open) => !open)}
               >
-                Account
-              </Link>
-              <Link
-                href="/"
-                className="text-xs font-semibold uppercase tracking-[0.14em] text-green"
-              >
-                Store
-              </Link>
+                {mobileNavOpen ? (
+                  <X className="h-5 w-5" />
+                ) : (
+                  <Menu className="h-5 w-5" />
+                )}
+              </button>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-green">
+                  Store Admin
+                </p>
+                <p className="truncate text-xs text-muted">
+                  Signed in as {user.firstName} {user.lastName}
+                </p>
+              </div>
             </div>
+            <Link
+              href="/"
+              className="shrink-0 text-xs font-semibold uppercase tracking-[0.14em] text-green"
+            >
+              Store
+            </Link>
           </header>
-          <main className="flex-1 p-4 sm:p-6">{children}</main>
+
+          {mobileNavOpen ? (
+            <div className="fixed inset-0 z-40 lg:hidden">
+              <button
+                type="button"
+                aria-label="Close menu"
+                className="absolute inset-0 bg-black/40"
+                onClick={() => setMobileNavOpen(false)}
+              />
+              <aside className="absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col bg-green text-white shadow-xl">
+                <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-md bg-white p-1">
+                      <BrandLogo href="/admin" size="sm" variant="solid" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold">
+                        Admin Console
+                      </p>
+                      <p className="mt-1 max-w-[11rem] truncate text-xs text-white/80">
+                        {user.email}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close menu"
+                    className="inline-flex h-10 w-10 items-center justify-center text-white"
+                    onClick={() => setMobileNavOpen(false)}
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto">
+                  <NavLinks
+                    pathname={pathname}
+                    onNavigate={() => setMobileNavOpen(false)}
+                  />
+                </div>
+                <div className="space-y-2 border-t border-white/10 p-4 text-xs text-white/70">
+                  <button
+                    type="button"
+                    onClick={() => void logout()}
+                    className="inline-flex items-center gap-2 hover:text-gold"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Sign out
+                  </button>
+                  <Link
+                    href="/"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="block hover:text-gold"
+                  >
+                    ← View storefront
+                  </Link>
+                </div>
+              </aside>
+            </div>
+          ) : null}
+
+          <main className="flex-1 overflow-x-hidden p-3 sm:p-6">{children}</main>
         </div>
       </div>
     </div>

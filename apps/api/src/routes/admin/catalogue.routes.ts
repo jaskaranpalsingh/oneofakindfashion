@@ -20,6 +20,7 @@ import { upload } from "../../middleware/upload";
 import {
   getOrderHandler,
   listOrdersHandler,
+  resendOrderNotificationHandler,
   updateOrderFulfillmentHandler,
 } from "../../controllers/order.controller";
 import {
@@ -88,6 +89,10 @@ adminCatalogueRouter.get("/orders/:id", asyncHandler(getOrderHandler));
 adminCatalogueRouter.patch(
   "/orders/:id/fulfillment",
   asyncHandler(updateOrderFulfillmentHandler)
+);
+adminCatalogueRouter.post(
+  "/orders/:id/notifications/resend",
+  asyncHandler(resendOrderNotificationHandler)
 );
 
 adminCatalogueRouter.post("/categories", asyncHandler(createCategoryHandler));

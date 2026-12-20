@@ -10,6 +10,11 @@ import {
   sendOrderReadyForPickupEmail,
   sendOrderShippedEmail,
 } from "./email.service";
+import {
+  enqueueManualResend,
+  listOrderNotifications,
+} from "./email-outbox.service";
+import { addressesDiffer } from "./order-notification-email";
 
 function assertObjectId(id: string, label = "id") {
   if (!Types.ObjectId.isValid(id)) {
@@ -123,15 +128,44 @@ export async function getOrderById(id: string) {
     paidAt: order.paidAt ?? null,
     cancelledAt: order.cancelledAt ?? null,
     refundedAt: order.refundedAt ?? null,
+    paymentMethodLabel:
+      (order as { paymentMethodLabel?: string }).paymentMethodLabel ?? null,
+    paymentReference:
+      (order as { paymentReference?: string }).paymentReference ??
+      order.stripePaymentIntentId ??
+      null,
+    stripeCheckoutSessionId: order.stripeCheckoutSessionId ?? null,
+    billingSameAsShipping: !addressesDiffer(
+      order.shippingAddress,
+      order.billingAddress
+    ),
     events: (order.events ?? []).map((event) => ({
       id: String(event._id),
       type: event.type,
       message: event.message,
       createdAt: event.createdAt,
     })),
+    notifications: await listOrderNotifications(String(order._id)),
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
   };
+}
+
+export async function resendOrderNotification(
+  id: string,
+  target: unknown,
+  actorUserId?: string
+) {
+  assertObjectId(id, "orderId");
+  if (target !== "owner" && target !== "customer") {
+    throw new AppError(
+      400,
+      "INVALID_TARGET",
+      'target must be "owner" or "customer"'
+    );
+  }
+  await enqueueManualResend(id, target, actorUserId);
+  return getOrderById(id);
 }
 
 export async function updateOrderFulfillment(

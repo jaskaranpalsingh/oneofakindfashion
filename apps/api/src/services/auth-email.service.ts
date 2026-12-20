@@ -1,46 +1,4 @@
-import { env } from "../config/env";
-import { logger } from "../utils/logger";
-
-async function sendTransactionalEmail(input: {
-  to: string;
-  subject: string;
-  html: string;
-  logKey: string;
-}): Promise<{ sent: boolean; reason?: string }> {
-  if (!env.integrations.emailConfigured) {
-    logger.warn(`${input.logKey} skipped — email provider not configured`, {
-      to: input.to,
-    });
-    return { sent: false, reason: "EMAIL_NOT_CONFIGURED" };
-  }
-
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.EMAIL_PROVIDER_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: env.EMAIL_FROM,
-      to: [input.to],
-      subject: input.subject,
-      html: input.html,
-    }),
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    logger.error(`${input.logKey} failed`, {
-      status: response.status,
-      body,
-      to: input.to,
-    });
-    return { sent: false, reason: "EMAIL_PROVIDER_ERROR" };
-  }
-
-  logger.info(`${input.logKey} sent`, { to: input.to });
-  return { sent: true };
-}
+import { sendMail } from "./mail.transport";
 
 function shell(title: string, body: string) {
   return `<!DOCTYPE html>
@@ -60,7 +18,7 @@ export async function sendEmailVerificationEmail(input: {
   firstName: string;
   verifyUrl: string;
 }) {
-  return sendTransactionalEmail({
+  return sendMail({
     to: input.to,
     subject: "Verify your email · ONE OF A KIND FASHION",
     logKey: "Email verification",
@@ -79,7 +37,7 @@ export async function sendPasswordResetEmail(input: {
   firstName: string;
   resetUrl: string;
 }) {
-  return sendTransactionalEmail({
+  return sendMail({
     to: input.to,
     subject: "Reset your password · ONE OF A KIND FASHION",
     logKey: "Password reset",

@@ -33,7 +33,22 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
   EMAIL_PROVIDER_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().email().optional(),
+  EMAIL_FROM: z.string().min(3).optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().optional(),
+  SMTP_SECURE: z
+    .string()
+    .optional()
+    .transform((value) => value === "true"),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  /** Owner inbox for "New Order Received" emails; admin setting takes priority. */
+  ORDER_NOTIFICATION_EMAIL: z.string().optional(),
+  /** Base URL of the admin panel used for "View Order in Admin Panel" links. */
+  ADMIN_PANEL_URL: z.string().url().default("http://localhost:3002"),
+  /** Public base URL for email images (logo, storefront assets). Defaults to WEB_ORIGIN. */
+  EMAIL_ASSET_BASE_URL: z.string().url().optional(),
+  EMAIL_OUTBOX_POLL_MS: z.coerce.number().int().positive().default(15000),
   ADMIN_INITIAL_EMAIL: z.string().email().optional(),
   ADMIN_INITIAL_PASSWORD: z.string().min(8).optional(),
 });
@@ -70,7 +85,17 @@ export const env = {
         parsed.data.CLOUDINARY_API_SECRET
     ),
     emailConfigured: Boolean(
-      parsed.data.EMAIL_PROVIDER_KEY && parsed.data.EMAIL_FROM
+      parsed.data.EMAIL_FROM &&
+        ((parsed.data.SMTP_HOST &&
+          parsed.data.SMTP_USER &&
+          parsed.data.SMTP_PASS) ||
+          parsed.data.EMAIL_PROVIDER_KEY)
+    ),
+    smtpConfigured: Boolean(
+      parsed.data.SMTP_HOST &&
+        parsed.data.SMTP_USER &&
+        parsed.data.SMTP_PASS &&
+        parsed.data.EMAIL_FROM
     ),
   },
 };

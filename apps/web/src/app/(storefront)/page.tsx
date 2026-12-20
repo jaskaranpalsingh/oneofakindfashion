@@ -61,13 +61,13 @@ export default async function HomePage() {
         sort: "newest",
         pageSize: 4,
       }),
-      fetchFeaturedCollections(4),
+      fetchFeaturedCollections(5),
     ]);
   } catch {
     newArrivalsError = true;
     newArrivals = [];
     try {
-      collections = await fetchFeaturedCollections(4);
+      collections = await fetchFeaturedCollections(5);
     } catch {
       collections = [];
     }
@@ -91,7 +91,7 @@ export default async function HomePage() {
             </h2>
             <div className="gold-rule mt-4" />
             <p className="mt-4 text-sm leading-relaxed text-muted sm:text-base">
-              1283 Millbourne Road East NW, Edmonton, Alberta · 587-937-4570
+              1283 Millbourne Rd E Northwest, Edmonton, AB T6K 0W5 · 587-937-4570
             </p>
           </div>
           <Link

@@ -19,7 +19,7 @@ const FEATURES: FeatureCardItem[] = [
   {
     title: "Edmonton Boutique Care",
     description:
-      "Local pickup and personalised guidance from our Millbourne Road East location.",
+      "Local pickup and personalised guidance from our Millbourne Rd E Northwest boutique.",
     icon: Store,
   },
   {

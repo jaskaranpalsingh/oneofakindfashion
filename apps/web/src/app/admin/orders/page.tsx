@@ -39,9 +39,9 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-serif text-3xl text-ink">Orders</h1>
+          <h1 className="font-serif text-2xl text-ink sm:text-3xl">Orders</h1>
           <p className="mt-1 text-sm text-muted">
             Live order records from MongoDB · updates every 15s
           </p>
@@ -50,23 +50,23 @@ export default function AdminOrdersPage() {
           type="button"
           onClick={() => void query.refetch()}
           disabled={query.isFetching}
-          className="border border-border bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-green transition hover:border-gold disabled:opacity-60"
+          className="w-full border border-border bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-green transition hover:border-gold disabled:opacity-60 sm:w-auto"
         >
           {query.isFetching ? "Refreshing…" : "Refresh"}
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <input
           value={q}
           onChange={(event) => setQ(event.target.value)}
           placeholder="Search order #, name, email"
-          className="min-w-[16rem] flex-1 border border-border bg-white px-3 py-2 text-sm"
+          className="w-full border border-border bg-white px-3 py-2 text-sm sm:col-span-2 lg:col-span-1"
         />
         <select
           value={paymentStatus}
           onChange={(event) => setPaymentStatus(event.target.value)}
-          className="border border-border bg-white px-3 py-2 text-sm"
+          className="w-full border border-border bg-white px-3 py-2 text-sm"
         >
           <option value="">All payments</option>
           <option value="pending">Pending</option>
@@ -79,7 +79,7 @@ export default function AdminOrdersPage() {
         <select
           value={fulfillmentStatus}
           onChange={(event) => setFulfillmentStatus(event.target.value)}
-          className="border border-border bg-white px-3 py-2 text-sm"
+          className="w-full border border-border bg-white px-3 py-2 text-sm"
         >
           <option value="">All fulfillment</option>
           <option value="pending_payment">Pending payment</option>
@@ -98,7 +98,67 @@ export default function AdminOrdersPage() {
         </p>
       ) : null}
 
-      <div className="overflow-x-auto border border-border bg-white">
+      {query.isLoading ? (
+        <div className="space-y-3 md:hidden">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={`mobile-order-sk-${index}`}
+              className="h-28 animate-pulse border border-border bg-white"
+            />
+          ))}
+        </div>
+      ) : orders.length === 0 ? (
+        <p className="border border-border bg-white px-4 py-8 text-sm text-muted md:hidden">
+          No orders match these filters. Complete a checkout on the storefront
+          and refresh — new paid orders appear here automatically.
+        </p>
+      ) : (
+        <div className="space-y-3 md:hidden">
+          {orders.map((order) => (
+            <article
+              key={order.id}
+              className="border border-border bg-white p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium text-ink">{order.orderNumber}</p>
+                  <p className="mt-1 truncate text-sm text-ink">
+                    {order.customerName}
+                  </p>
+                  <p className="truncate text-xs text-muted">
+                    {order.customerEmail}
+                  </p>
+                </div>
+                <p className="shrink-0 font-medium text-ink">
+                  {formatCad(order.totalCents)}
+                </p>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2 text-xs capitalize text-muted">
+                <span>{order.itemCount} items</span>
+                <span>·</span>
+                <span>{order.paymentStatus.replaceAll("_", " ")}</span>
+                <span>·</span>
+                <span>{order.fulfillmentStatus.replaceAll("_", " ")}</span>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+                <span className="text-xs text-muted">
+                  {order.createdAt
+                    ? new Date(order.createdAt).toLocaleString()
+                    : "—"}
+                </span>
+                <Link
+                  href={`/admin/orders/${order.id}`}
+                  className="text-xs font-semibold uppercase tracking-[0.12em] text-green"
+                >
+                  Open
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <div className="hidden overflow-x-auto border border-border bg-white md:block">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-border bg-ivory text-xs uppercase tracking-[0.12em] text-muted">
             <tr>

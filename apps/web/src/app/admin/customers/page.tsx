@@ -77,7 +77,7 @@ export default function AdminCustomersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-3xl text-ink">Customers</h1>
+        <h1 className="font-serif text-2xl text-ink sm:text-3xl">Customers</h1>
         <p className="mt-1 text-sm text-muted">
           Registered customer accounts from MongoDB (no password or card data
           exposed).
@@ -90,7 +90,7 @@ export default function AdminCustomersPage() {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-3">
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <input
           value={q}
           onChange={(event) => {
@@ -98,7 +98,7 @@ export default function AdminCustomersPage() {
             setQ(event.target.value);
           }}
           placeholder="Search name, email or phone"
-          className="w-full max-w-md border border-border bg-white px-3 py-2 text-sm"
+          className="w-full border border-border bg-white px-3 py-2 text-sm"
         />
         <select
           value={status}
@@ -106,7 +106,7 @@ export default function AdminCustomersPage() {
             setPage(1);
             setStatus(event.target.value as typeof status);
           }}
-          className="border border-border bg-white px-3 py-2 text-sm"
+          className="w-full border border-border bg-white px-3 py-2 text-sm sm:w-auto"
         >
           <option value="all">All statuses</option>
           <option value="active">Active</option>
@@ -114,7 +114,71 @@ export default function AdminCustomersPage() {
         </select>
       </div>
 
-      <div className="overflow-x-auto border border-border bg-white">
+      {!customersQuery.isLoading && items.length === 0 ? (
+        <p className="border border-border bg-white px-4 py-8 text-sm text-muted md:hidden">
+          No customers yet.
+        </p>
+      ) : (
+        <div className="space-y-3 md:hidden">
+          {items.map((customer) => (
+            <article
+              key={customer.id}
+              className="border border-border bg-white p-4"
+            >
+              <Link
+                href={`/admin/customers/${customer.id}`}
+                className="font-medium text-ink hover:underline"
+              >
+                {customer.firstName} {customer.lastName}
+              </Link>
+              <p className="mt-1 truncate text-xs text-muted">{customer.email}</p>
+              {customer.phone ? (
+                <p className="text-xs text-muted">{customer.phone}</p>
+              ) : null}
+              <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted">
+                <p>
+                  Orders:{" "}
+                  <span className="font-medium text-ink">
+                    {customer.orderCount}
+                  </span>
+                </p>
+                <p>
+                  Spend:{" "}
+                  <span className="font-medium text-ink">
+                    {formatCad(customer.totalSpendCents)}
+                  </span>
+                </p>
+                <p>
+                  Registered: {new Date(customer.createdAt).toLocaleDateString()}
+                </p>
+                <p>{customer.isActive ? "Active" : "Disabled"}</p>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-3 border-t border-border pt-3">
+                <Link
+                  href={`/admin/customers/${customer.id}`}
+                  className="text-xs font-semibold uppercase tracking-[0.12em] text-green"
+                >
+                  View
+                </Link>
+                <button
+                  type="button"
+                  className="text-xs font-semibold uppercase tracking-[0.12em] text-green"
+                  onClick={() =>
+                    toggleMutation.mutate({
+                      id: customer.id,
+                      isActive: !customer.isActive,
+                    })
+                  }
+                >
+                  {customer.isActive ? "Disable" : "Enable"}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <div className="hidden overflow-x-auto border border-border bg-white md:block">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-border bg-ivory text-xs uppercase tracking-[0.12em] text-muted">
             <tr>
@@ -193,7 +257,7 @@ export default function AdminCustomersPage() {
       </div>
 
       {meta && meta.totalPages > 1 ? (
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <button
             type="button"
             disabled={page <= 1}

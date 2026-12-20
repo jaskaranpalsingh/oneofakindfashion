@@ -9,5 +9,12 @@ export const metadata = {
 
 export default async function AboutPage() {
   const settings = await fetchPublicStoreSettings();
-  return <AboutPageView settings={settings} />;
+  return (
+    <>
+      <link rel="preconnect" href="https://www.google.com" />
+      <link rel="preconnect" href="https://maps.gstatic.com" crossOrigin="" />
+      <link rel="dns-prefetch" href="https://maps.googleapis.com" />
+      <AboutPageView settings={settings} />
+    </>
+  );
 }

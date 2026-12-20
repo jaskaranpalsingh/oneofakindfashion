@@ -14,6 +14,7 @@ const SHOP_LINKS = [
   { href: "/shop/lehengas", label: "Lehengas" },
   { href: "/shop/suits", label: "Suits" },
   { href: "/shop/jewellery", label: "Jewellery" },
+  { href: "/shop/mens", label: "Mens" },
   { href: "/shop/new-arrivals", label: "New Arrivals" },
 ] as const;
 

@@ -84,8 +84,10 @@ export async function releaseInventoryForOrder(
 
 export async function commitInventoryForOrder(
   orderId: string,
-  lines: Line[]
+  lines: Line[],
+  options: { fromReservation?: boolean } = {}
 ) {
+  const fromReservation = options.fromReservation ?? true;
   for (const line of lines) {
     const product = await ProductModel.findById(line.productId);
     const variant = product?.variants.id(line.variantId);
@@ -93,7 +95,7 @@ export async function commitInventoryForOrder(
       throw new AppError(409, "INVENTORY_ERROR", "Unable to commit inventory");
     }
 
-    if ((variant.reservedQuantity ?? 0) >= line.quantity) {
+    if (fromReservation && (variant.reservedQuantity ?? 0) >= line.quantity) {
       variant.reservedQuantity -= line.quantity;
     }
     if (variant.stockQuantity < line.quantity) {

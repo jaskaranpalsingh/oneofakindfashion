@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { PublicStoreSettings } from "@/lib/store-settings";
+import { getApiBaseUrl } from "@/lib/api";
 import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/utils";
 
@@ -30,34 +31,51 @@ function mapsHref(
 
 export function ContactPageView({ settings }: { settings: PublicStoreSettings }) {
   const reduceMotion = useReducedMotion();
-  const [status, setStatus] = useState<"idle" | "opened">("idle");
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">(
+    "idle"
+  );
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
     const name = String(form.get("name") ?? "").trim();
     const email = String(form.get("email") ?? "").trim();
     const phone = String(form.get("phone") ?? "").trim();
     const message = String(form.get("message") ?? "").trim();
 
-    const subject = encodeURIComponent(
-      name ? `Boutique enquiry from ${name}` : "Boutique enquiry"
-    );
-    const body = encodeURIComponent(
-      [
-        message,
-        "",
-        "—",
-        name ? `Name: ${name}` : null,
-        email ? `Email: ${email}` : null,
-        phone ? `Phone: ${phone}` : null,
-      ]
-        .filter(Boolean)
-        .join("\n")
-    );
+    setStatus("sending");
+    setErrorMessage(null);
 
-    window.location.href = `mailto:${settings.email}?subject=${subject}&body=${body}`;
-    setStatus("opened");
+    try {
+      const response = await fetch(`${getApiBaseUrl()}/api/v1/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, phone, message }),
+      });
+      const json = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok || !json?.success) {
+        setStatus("error");
+        setErrorMessage(
+          json?.error?.message ||
+            "We could not send your message. Please try again or email us directly."
+        );
+        return;
+      }
+
+      setStatus("sent");
+      formEl.reset();
+    } catch {
+      setStatus("error");
+      setErrorMessage(
+        "We could not send your message. Please try again or email us directly."
+      );
+    }
   }
 
   const details = [
@@ -185,6 +203,7 @@ export function ContactPageView({ settings }: { settings: PublicStoreSettings })
                   name="name"
                   required
                   autoComplete="name"
+                  disabled={status === "sending"}
                   className={fieldClass}
                 />
               </label>
@@ -195,6 +214,7 @@ export function ContactPageView({ settings }: { settings: PublicStoreSettings })
                   type="email"
                   required
                   autoComplete="email"
+                  disabled={status === "sending"}
                   className={fieldClass}
                 />
               </label>
@@ -207,6 +227,7 @@ export function ContactPageView({ settings }: { settings: PublicStoreSettings })
                   name="phone"
                   type="tel"
                   autoComplete="tel"
+                  disabled={status === "sending"}
                   className={fieldClass}
                 />
               </label>
@@ -217,6 +238,7 @@ export function ContactPageView({ settings }: { settings: PublicStoreSettings })
                   required
                   rows={5}
                   placeholder="Tell us about your order, fitting, or styling question."
+                  disabled={status === "sending"}
                   className={cn(
                     fieldClass,
                     "h-auto min-h-[132px] resize-y py-3 leading-relaxed"
@@ -227,18 +249,23 @@ export function ContactPageView({ settings }: { settings: PublicStoreSettings })
 
             <button
               type="submit"
-              className="mt-6 inline-flex h-11 items-center bg-[#003F2D] px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition hover:bg-[#0B513B]"
+              disabled={status === "sending"}
+              className="mt-6 inline-flex h-11 items-center bg-[#003F2D] px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition hover:bg-[#0B513B] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              Send message
+              {status === "sending" ? "Sending…" : "Send message"}
             </button>
 
-            {status === "opened" ? (
+            {status === "sent" ? (
               <p className="mt-3 text-[13px] text-[#003F2D]" role="status">
-                Your email app should open with the message ready to send.
+                Message sent. We will get back to you soon.
+              </p>
+            ) : status === "error" ? (
+              <p className="mt-3 text-[13px] text-[#8B3A3A]" role="alert">
+                {errorMessage}
               </p>
             ) : (
               <p className="mt-3 text-[12px] leading-relaxed text-[#6B726E]">
-                Sends through your email app to {settings.email}.
+                Your message is emailed directly to the boutique.
               </p>
             )}
           </motion.form>

@@ -42,6 +42,14 @@ const storeSettingsSchema = new Schema(
     country: { type: String, default: DEFAULT_STORE.country },
     phone: { type: String, default: DEFAULT_STORE.phone },
     email: { type: String, default: DEFAULT_STORE.email },
+    /** Inbox(es) for owner order notifications (comma-separated). Blank = env / store email. */
+    orderNotificationEmail: { type: String, default: "", trim: true },
+    /** Optional boutique hours shown on Visit Us (blank = hidden). */
+    openingHours: { type: String, default: "" },
+    /** Full Google Maps iframe src; blank = built from address. */
+    mapsEmbedUrl: { type: String, default: "" },
+    /** Google Maps directions link; blank = built from address. */
+    mapsDirectionsUrl: { type: String, default: "" },
     currency: { type: String, default: "CAD" },
     announcementBarText: {
       type: String,

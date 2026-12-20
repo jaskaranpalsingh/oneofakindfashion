@@ -1,5 +1,33 @@
-const API_BASE_URL =
+const CONFIGURED_API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Session cookies are SameSite=Lax and ignore ports. If the storefront is opened
+ * from a LAN address (e.g. http://192.168.1.43:3000) while the API is configured
+ * as localhost, the browser treats API calls as cross-site and drops the login
+ * cookie. Use the same host as the page (port 4000) so the session persists.
+ */
+function resolveApiBaseUrl(): string {
+  if (typeof window === "undefined") return CONFIGURED_API_BASE_URL;
+  try {
+    const configured = new URL(CONFIGURED_API_BASE_URL);
+    const pageHost = window.location.hostname;
+    if (
+      LOOPBACK_HOSTS.has(configured.hostname) &&
+      !LOOPBACK_HOSTS.has(pageHost)
+    ) {
+      const port = configured.port || "4000";
+      return `${configured.protocol}//${pageHost}:${port}`;
+    }
+  } catch {
+    // fall through to configured value
+  }
+  return CONFIGURED_API_BASE_URL;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export class ApiClientError extends Error {
   constructor(

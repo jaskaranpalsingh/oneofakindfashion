@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import {
   getOrderById,
   listOrders,
+  resendOrderNotification,
   updateOrderFulfillment,
 } from "../services/order.service";
 import { sendSuccess } from "../utils/api-response";
@@ -41,6 +42,18 @@ export async function updateOrderFulfillmentHandler(
       estimatedDeliveryAt: req.body?.estimatedDeliveryAt,
       internalNotes: req.body?.internalNotes,
     },
+    req.auth?.userId
+  );
+  return sendSuccess(res, order);
+}
+
+export async function resendOrderNotificationHandler(
+  req: Request,
+  res: Response
+) {
+  const order = await resendOrderNotification(
+    req.params.id,
+    req.body?.target,
     req.auth?.userId
   );
   return sendSuccess(res, order);

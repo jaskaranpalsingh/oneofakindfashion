@@ -17,6 +17,10 @@ const FALLBACK_COPY: Record<string, { name: string; description: string }> = {
     name: "Shararas",
     description: "Modern styles with traditional charm",
   },
+  mens: {
+    name: "Mens",
+    description: "Kurtas, sherwanis, and Indo-Western styles",
+  },
 };
 
 const FALLBACK_IMAGES: Record<string, string> = {
@@ -24,6 +28,7 @@ const FALLBACK_IMAGES: Record<string, string> = {
   suits: "/images/collections/suits.jpg",
   jewellery: "/images/collections/jewellery.jpg",
   shararas: "/images/collections/shararas.jpg",
+  mens: "/images/collections/mens.jpg",
 };
 
 export type FeaturedCollection = {

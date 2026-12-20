@@ -7,7 +7,10 @@ import {
 } from "@ookf/shared";
 import { z } from "zod";
 import Stripe from "stripe";
+import { Types } from "mongoose";
 import { env } from "../config/env";
+import { logger } from "../utils/logger";
+import { enqueueOrderPaidNotifications } from "./email-outbox.service";
 import { CartModel } from "../models/cart.model";
 import { OrderDocument, OrderModel } from "../models/order.model";
 import { PaymentModel } from "../models/payment.model";
@@ -20,7 +23,6 @@ import {
   incrementCouponUsageAtomic,
   validateCouponForCart,
 } from "./coupon-validation.service";
-import { sendOrderConfirmationEmail } from "./email.service";
 import {
   commitInventoryForOrder,
   releaseInventoryForOrder,
@@ -722,12 +724,51 @@ export async function createCheckoutSession(
   };
 }
 
-async function finalizeDevPaidOrder(params: {
-  order: OrderDocument;
-  totalCents: number;
-  reason: string;
-}) {
-  const { order, totalCents, reason } = params;
+const NON_CLAIMABLE_PAYMENT_STATUSES = [
+  PaymentStatus.PAID,
+  PaymentStatus.REFUNDED,
+  PaymentStatus.PARTIALLY_REFUNDED,
+];
+
+/**
+ * Atomically flip an order to PAID. Only one caller can win, so concurrent or
+ * duplicate webhook deliveries never double-commit inventory or emails.
+ */
+async function claimOrderAsPaid(
+  orderId: string,
+  set: {
+    paymentMethodLabel: string;
+    paymentReference?: string;
+    stripePaymentIntentId?: string;
+  }
+) {
+  return OrderModel.findOneAndUpdate(
+    {
+      _id: orderId,
+      paymentStatus: { $nin: NON_CLAIMABLE_PAYMENT_STATUSES },
+    },
+    {
+      $set: {
+        paymentStatus: PaymentStatus.PAID,
+        fulfillmentStatus: FulfillmentStatus.AWAITING_FULFILLMENT,
+        paidAt: new Date(),
+        paymentMethodLabel: set.paymentMethodLabel,
+        ...(set.paymentReference ? { paymentReference: set.paymentReference } : {}),
+        ...(set.stripePaymentIntentId
+          ? { stripePaymentIntentId: set.stripePaymentIntentId }
+          : {}),
+      },
+    },
+    { new: true }
+  );
+}
+
+/**
+ * Post-payment side effects. Failures here are recorded on the order but never
+ * undo a successful payment.
+ */
+async function completePaidOrder(order: OrderDocument, paidMessage: string) {
+  const wasReserved = Boolean(order.inventoryReserved);
   const lines = order.items.map((item) => ({
     productId: String(item.productId),
     variantId: String(item.variantId),
@@ -735,19 +776,73 @@ async function finalizeDevPaidOrder(params: {
     quantity: item.quantity,
   }));
 
-  await commitInventoryForOrder(String(order._id), lines);
-  order.inventoryReserved = false;
-  order.paymentStatus = PaymentStatus.PAID;
-  order.fulfillmentStatus = FulfillmentStatus.AWAITING_FULFILLMENT;
-  order.paidAt = new Date();
-  order.events.push({
-    type: "payment_paid",
-    message: reason,
-  });
-  await order.save();
-  await incrementCouponUsage(order.couponCode);
+  order.events.push({ type: "payment_paid", message: paidMessage });
 
-  await PaymentModel.create({
+  try {
+    await commitInventoryForOrder(String(order._id), lines, {
+      fromReservation: wasReserved,
+    });
+    order.inventoryReserved = false;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logger.error("Inventory commit failed for paid order", {
+      orderNumber: order.orderNumber,
+      error: message,
+    });
+    order.events.push({
+      type: "inventory_commit_failed",
+      message: `Inventory could not be updated automatically: ${message}. Review stock manually.`,
+    });
+  }
+  await order.save();
+
+  try {
+    await incrementCouponUsage(order.couponCode);
+  } catch (error) {
+    logger.error("Coupon usage increment failed", {
+      orderNumber: order.orderNumber,
+      error,
+    });
+  }
+
+  try {
+    if (order.userId) {
+      await CartModel.findOneAndUpdate(
+        { userId: order.userId },
+        { $set: { items: [] } }
+      );
+    }
+    if (order.guestId) {
+      await CartModel.findOneAndUpdate(
+        { guestId: order.guestId },
+        { $set: { items: [] } }
+      );
+    }
+  } catch (error) {
+    logger.error("Cart clear failed after payment", {
+      orderNumber: order.orderNumber,
+      error,
+    });
+  }
+
+  try {
+    await enqueueOrderPaidNotifications(String(order._id));
+  } catch (error) {
+    logger.error("Failed to queue order notifications", {
+      orderNumber: order.orderNumber,
+      error,
+    });
+  }
+}
+
+async function finalizeDevPaidOrder(params: {
+  order: OrderDocument;
+  totalCents: number;
+  reason: string;
+}) {
+  const { order, totalCents, reason } = params;
+
+  const payment = await PaymentModel.create({
     orderId: order._id,
     provider: "dev",
     status: PaymentStatus.PAID,
@@ -755,55 +850,20 @@ async function finalizeDevPaidOrder(params: {
     currency: "CAD",
   });
 
-  if (order.userId) {
-    await CartModel.findOneAndUpdate(
-      { userId: order.userId },
-      { $set: { items: [] } }
-    );
-  }
-  if (order.guestId) {
-    await CartModel.findOneAndUpdate(
-      { guestId: order.guestId },
-      { $set: { items: [] } }
-    );
-  }
-
-  const emailResult = await sendOrderConfirmationEmail({
-    to: order.customerEmail,
-    orderNumber: order.orderNumber,
-    customerName: order.customerName,
-    totalCents: order.totals.totalCents,
-    currency: order.totals.currency,
-    items: order.items.map((item) => ({
-      productName: item.productName,
-      quantity: item.quantity,
-      sku: item.sku,
-      options: item.options as Record<string, string | undefined>,
-    })),
-    shippingMethod: order.shippingMethod,
-    shippingAddress: order.shippingAddress as {
-      line1?: string;
-      city?: string;
-      province?: string;
-      postalCode?: string;
-      country?: string;
-    },
+  const claimed = await claimOrderAsPaid(String(order._id), {
+    paymentMethodLabel: "Development checkout (test — no card charged)",
+    paymentReference: `dev_${String(payment._id)}`,
   });
+  if (!claimed) return;
 
-  if (emailResult.sent) {
-    order.events.push({
-      type: "confirmation_email_sent",
-      message: "Order confirmation email sent",
-    });
-    await order.save();
-  } else if (emailResult.reason) {
-    order.events.push({
-      type: "confirmation_email_skipped",
-      message: `Email not sent: ${emailResult.reason}`,
-    });
-    await order.save();
-  }
+  await completePaidOrder(claimed, reason);
 }
+
+export type StripePaymentFacts = {
+  amountTotalCents: number | null | undefined;
+  currency: string | null | undefined;
+  paymentMethodLabel?: string;
+};
 
 /**
  * Idempotent paid-order finalisation used by Stripe webhooks.
@@ -813,6 +873,7 @@ export async function markOrderPaidFromStripe(params: {
   stripeEventId: string;
   stripePaymentIntentId?: string;
   stripeCheckoutSessionId?: string;
+  facts: StripePaymentFacts;
 }) {
   const existingPayment = await PaymentModel.findOne({
     stripeEventId: params.stripeEventId,
@@ -826,40 +887,73 @@ export async function markOrderPaidFromStripe(params: {
     throw new AppError(404, "ORDER_NOT_FOUND", "Order not found");
   }
 
-  if (order.paymentStatus === PaymentStatus.PAID) {
+  if (NON_CLAIMABLE_PAYMENT_STATUSES.includes(order.paymentStatus as never)) {
     await PaymentModel.findOneAndUpdate(
-      { stripeCheckoutSessionId: params.stripeCheckoutSessionId },
+      {
+        orderId: order._id,
+        stripeCheckoutSessionId: params.stripeCheckoutSessionId,
+      },
       {
         $set: {
           stripeEventId: params.stripeEventId,
           stripePaymentIntentId: params.stripePaymentIntentId,
-          status: PaymentStatus.PAID,
         },
       }
     );
     return { duplicate: false, alreadyPaid: true, orderId: params.orderId };
   }
 
-  const lines = order.items.map((item) => ({
-    productId: String(item.productId),
-    variantId: String(item.variantId),
-    sku: item.sku,
-    quantity: item.quantity,
-  }));
+  // Never trust Stripe metadata alone: the charged amount and currency must
+  // match the server-side order snapshot before we fulfil anything.
+  const expectedCurrency = (order.totals.currency ?? "CAD").toLowerCase();
+  const amountMatches =
+    typeof params.facts.amountTotalCents === "number" &&
+    params.facts.amountTotalCents === order.totals.totalCents;
+  const currencyMatches =
+    (params.facts.currency ?? "").toLowerCase() === expectedCurrency;
 
-  await commitInventoryForOrder(String(order._id), lines);
-  order.inventoryReserved = false;
+  if (!amountMatches || !currencyMatches) {
+    const detail = `Stripe charged ${params.facts.amountTotalCents ?? "unknown"} ${(
+      params.facts.currency ?? "?"
+    ).toUpperCase()} but order expects ${order.totals.totalCents} ${expectedCurrency.toUpperCase()}`;
+    logger.error("Stripe amount/currency mismatch — order not fulfilled", {
+      orderNumber: order.orderNumber,
+      detail,
+    });
+    order.paymentStatus = PaymentStatus.REQUIRES_ACTION;
+    order.events.push({
+      type: "payment_amount_mismatch",
+      message: `${detail}. Order held for manual review; no notifications sent.`,
+    });
+    await order.save();
+    await PaymentModel.findOneAndUpdate(
+      {
+        orderId: order._id,
+        stripeCheckoutSessionId: params.stripeCheckoutSessionId,
+      },
+      {
+        $set: {
+          status: PaymentStatus.REQUIRES_ACTION,
+          stripeEventId: params.stripeEventId,
+          stripePaymentIntentId: params.stripePaymentIntentId,
+          failureMessage: detail,
+        },
+        $setOnInsert: {
+          provider: "stripe",
+          amountCents: params.facts.amountTotalCents ?? 0,
+          currency: (params.facts.currency ?? "cad").toUpperCase(),
+        },
+      },
+      { upsert: true }
+    );
+    return { duplicate: false, amountMismatch: true, orderId: params.orderId };
+  }
 
-  order.paymentStatus = PaymentStatus.PAID;
-  order.fulfillmentStatus = FulfillmentStatus.AWAITING_FULFILLMENT;
-  order.paidAt = new Date();
-  order.stripePaymentIntentId = params.stripePaymentIntentId;
-  order.events.push({
-    type: "payment_paid",
-    message: "Payment verified via Stripe webhook",
+  const claimed = await claimOrderAsPaid(params.orderId, {
+    paymentMethodLabel: params.facts.paymentMethodLabel || "Stripe Checkout",
+    paymentReference: params.stripePaymentIntentId,
+    stripePaymentIntentId: params.stripePaymentIntentId,
   });
-  await order.save();
-  await incrementCouponUsage(order.couponCode);
 
   await PaymentModel.findOneAndUpdate(
     {
@@ -871,65 +965,110 @@ export async function markOrderPaidFromStripe(params: {
         status: PaymentStatus.PAID,
         stripeEventId: params.stripeEventId,
         stripePaymentIntentId: params.stripePaymentIntentId,
+        amountCents: params.facts.amountTotalCents ?? order.totals.totalCents,
+        currency: (params.facts.currency ?? "cad").toUpperCase(),
       },
+      $setOnInsert: { provider: "stripe" },
     },
     { upsert: true }
   );
 
-  if (order.userId) {
-    await CartModel.findOneAndUpdate(
-      { userId: order.userId },
-      { $set: { items: [] } }
-    );
-  }
-  if (order.guestId) {
-    await CartModel.findOneAndUpdate(
-      { guestId: order.guestId },
-      { $set: { items: [] } }
-    );
+  if (!claimed) {
+    // Another delivery won the race and is finalising the order.
+    return { duplicate: false, alreadyPaid: true, orderId: params.orderId };
   }
 
-  const emailResult = await sendOrderConfirmationEmail({
-    to: order.customerEmail,
-    orderNumber: order.orderNumber,
-    customerName: order.customerName,
-    totalCents: order.totals.totalCents,
-    currency: order.totals.currency,
-    items: order.items.map((item) => ({
-      productName: item.productName,
-      quantity: item.quantity,
-      sku: item.sku,
-      options: item.options as Record<string, string | undefined>,
-    })),
-    shippingMethod: order.shippingMethod,
-    shippingAddress: order.shippingAddress as {
-      line1?: string;
-      city?: string;
-      province?: string;
-      postalCode?: string;
-      country?: string;
-    },
-  });
-
-  if (emailResult.sent) {
-    order.events.push({
-      type: "confirmation_email_sent",
-      message: "Order confirmation email sent",
-    });
-    await order.save();
-  } else if (emailResult.reason) {
-    order.events.push({
-      type: "confirmation_email_skipped",
-      message: `Email not sent: ${emailResult.reason}`,
-    });
-    await order.save();
-  }
+  await completePaidOrder(claimed, "Payment verified via Stripe webhook");
 
   return {
     duplicate: false,
     orderId: params.orderId,
-    orderNumber: order.orderNumber,
+    orderNumber: claimed.orderNumber,
   };
+}
+
+/** Async payment failure (e.g. bank debit) — release stock, no notifications. */
+export async function markOrderPaymentFailed(params: {
+  orderId: string;
+  stripeEventId: string;
+  stripeCheckoutSessionId?: string;
+  reason: string;
+}) {
+  const existingPayment = await PaymentModel.findOne({
+    stripeEventId: params.stripeEventId,
+  });
+  if (existingPayment) return { duplicate: true };
+
+  const order = await OrderModel.findOneAndUpdate(
+    {
+      _id: params.orderId,
+      paymentStatus: {
+        $in: [PaymentStatus.PENDING, PaymentStatus.REQUIRES_ACTION],
+      },
+    },
+    {
+      $set: {
+        paymentStatus: PaymentStatus.FAILED,
+        fulfillmentStatus: FulfillmentStatus.CANCELLED,
+        cancelledAt: new Date(),
+      },
+    },
+    { new: true }
+  );
+
+  await PaymentModel.findOneAndUpdate(
+    {
+      orderId: params.orderId,
+      stripeCheckoutSessionId: params.stripeCheckoutSessionId,
+    },
+    {
+      $set: {
+        status: PaymentStatus.FAILED,
+        stripeEventId: params.stripeEventId,
+        failureMessage: params.reason,
+      },
+      $setOnInsert: { provider: "stripe", amountCents: 0, currency: "CAD" },
+    },
+    { upsert: true }
+  );
+
+  if (!order) return { duplicate: false, changed: false };
+
+  if (order.inventoryReserved) {
+    await releaseInventoryForOrder(
+      String(order._id),
+      order.items.map((item) => ({
+        productId: String(item.productId),
+        variantId: String(item.variantId),
+        sku: item.sku,
+        quantity: item.quantity,
+      }))
+    );
+    order.inventoryReserved = false;
+  }
+  order.events.push({ type: "payment_failed", message: params.reason });
+  await order.save();
+  return { duplicate: false, changed: true };
+}
+
+/** Record a declined attempt without cancelling — Stripe Checkout lets the customer retry. */
+export async function recordPaymentAttemptFailed(params: {
+  orderId: string;
+  message: string;
+}) {
+  if (!Types.ObjectId.isValid(params.orderId)) return;
+  await OrderModel.updateOne(
+    { _id: params.orderId, paymentStatus: PaymentStatus.PENDING },
+    {
+      $push: {
+        events: {
+          type: "payment_attempt_failed",
+          message: params.message.slice(0, 300),
+          createdAt: new Date(),
+        },
+      },
+    }
+  );
 }
 
 export async function cancelPendingCheckoutOrder(orderNumber: string) {

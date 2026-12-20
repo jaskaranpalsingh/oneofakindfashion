@@ -1,4 +1,9 @@
-import { DEFAULT_STORE, BRAND } from "@ookf/shared";
+import {
+  DEFAULT_STORE,
+  BRAND,
+  buildMapsEmbedUrl,
+  buildMapsDirectionsUrl,
+} from "@ookf/shared";
 import { getApiBaseUrl } from "@/lib/api";
 
 export type PublicStoreSettings = {
@@ -10,6 +15,9 @@ export type PublicStoreSettings = {
   province: string;
   postalCode: string;
   country: string;
+  openingHours?: string | null;
+  mapsEmbedUrl?: string | null;
+  mapsDirectionsUrl?: string | null;
   announcementBarText?: string;
   currency: string;
   socialLinks: {
@@ -31,6 +39,9 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicStoreSettings = {
   province: DEFAULT_STORE.province,
   postalCode: DEFAULT_STORE.postalCode,
   country: DEFAULT_STORE.country,
+  openingHours: null,
+  mapsEmbedUrl: null,
+  mapsDirectionsUrl: null,
   currency: "CAD",
   socialLinks: {
     instagram: null,
@@ -43,6 +54,34 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicStoreSettings = {
 };
 
 export const FOOTER_TAGLINE = "Elegant Traditional Styles for Every Occasion";
+
+export function formatStoreAddress(settings: {
+  addressLine1: string;
+  city: string;
+  province: string;
+  postalCode?: string;
+  country: string;
+}) {
+  // Match Google listing style: "…, Edmonton, AB T6K 0W5, Canada"
+  const region = [settings.city, settings.province].filter(Boolean).join(", ");
+  const regionWithPostal = [region, settings.postalCode]
+    .filter(Boolean)
+    .join(" ");
+  return `${settings.addressLine1}, ${regionWithPostal}, ${settings.country}`;
+}
+
+export function resolveMapsEmbedUrl(settings: PublicStoreSettings) {
+  if (settings.mapsEmbedUrl?.trim()) return settings.mapsEmbedUrl.trim();
+  // Exact Google listing address — no Place ID / labeled lat-lng (avoids NOT_FOUND).
+  return buildMapsEmbedUrl(formatStoreAddress(settings));
+}
+
+export function resolveMapsDirectionsUrl(settings: PublicStoreSettings) {
+  if (settings.mapsDirectionsUrl?.trim()) {
+    return settings.mapsDirectionsUrl.trim();
+  }
+  return buildMapsDirectionsUrl(formatStoreAddress(settings));
+}
 
 export async function fetchPublicStoreSettings(): Promise<PublicStoreSettings> {
   try {

@@ -47,11 +47,11 @@ function KpiCard({
   hint?: string;
 }) {
   return (
-    <div className="border border-border bg-white p-5 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
+    <div className="border border-border bg-white p-4 shadow-sm sm:p-5">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted sm:text-xs">
         {label}
       </p>
-      <p className="mt-3 font-serif text-3xl text-green">{value}</p>
+      <p className="mt-3 font-serif text-2xl text-green sm:text-3xl">{value}</p>
       {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
     </div>
   );
@@ -141,9 +141,9 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-serif text-3xl text-green">Dashboard</h1>
+          <h1 className="font-serif text-2xl text-green sm:text-3xl">Dashboard</h1>
           <div className="gold-rule mt-3" />
           <p className="mt-3 text-sm text-muted">
             Live metrics from MongoDB · timezone{" "}
@@ -165,7 +165,7 @@ export default function AdminDashboardPage() {
           type="button"
           onClick={() => void refreshAll()}
           disabled={refreshing}
-          className="inline-flex items-center gap-2 border border-border bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-green hover:border-gold disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 border border-border bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-green hover:border-gold disabled:opacity-60 sm:w-auto"
         >
           <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
           Refresh
@@ -190,7 +190,7 @@ export default function AdminDashboardPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {summaryQuery.isLoading ? (
           <>
             <SkeletonCard />

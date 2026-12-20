@@ -13,6 +13,10 @@ type StoreSettings = {
   country: string;
   phone: string;
   email: string;
+  orderNotificationEmail?: string;
+  openingHours?: string;
+  mapsEmbedUrl?: string;
+  mapsDirectionsUrl?: string;
   currency: string;
   announcementBarText: string;
   socialLinks?: {
@@ -47,6 +51,10 @@ export default function AdminSettingsPage() {
     if (settingsQuery.data) {
       setForm({
         ...settingsQuery.data,
+        orderNotificationEmail: settingsQuery.data.orderNotificationEmail ?? "",
+        openingHours: settingsQuery.data.openingHours ?? "",
+        mapsEmbedUrl: settingsQuery.data.mapsEmbedUrl ?? "",
+        mapsDirectionsUrl: settingsQuery.data.mapsDirectionsUrl ?? "",
         taxRules: settingsQuery.data.taxRules ?? [],
         socialLinks: {
           instagram: settingsQuery.data.socialLinks?.instagram ?? null,
@@ -132,6 +140,86 @@ export default function AdminSettingsPage() {
             />
           </label>
         ))}
+
+        <div className="md:col-span-2 border-t border-border pt-4">
+          <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            New order notification email
+            <input
+              type="text"
+              value={form.orderNotificationEmail ?? ""}
+              onChange={(event) =>
+                setForm((current) =>
+                  current
+                    ? { ...current, orderNotificationEmail: event.target.value }
+                    : current
+                )
+              }
+              placeholder={form.email || "owner@example.com"}
+              className="mt-1 w-full border border-border px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+            />
+          </label>
+          <p className="mt-1 text-xs text-muted">
+            Receives a “New Order Received” email for every paid order. Separate
+            multiple addresses with commas. Leave blank to use the store email
+            above.
+          </p>
+        </div>
+
+        <div className="md:col-span-2 border-t border-border pt-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            Boutique location (About → Visit Us)
+          </p>
+          <p className="mt-1 text-sm font-normal normal-case tracking-normal text-muted">
+            Leave map URLs blank to auto-generate from the store address. Paste
+            a Google Maps “Embed a map” URL for a custom marker.
+          </p>
+          <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            Opening hours
+            <textarea
+              rows={2}
+              placeholder="e.g. Tue–Sat 11am–7pm · Sun by appointment"
+              value={form.openingHours ?? ""}
+              onChange={(event) =>
+                setForm((current) =>
+                  current
+                    ? { ...current, openingHours: event.target.value }
+                    : current
+                )
+              }
+              className="mt-1 w-full border border-border px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+            />
+          </label>
+          <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            Google Maps embed URL
+            <input
+              value={form.mapsEmbedUrl ?? ""}
+              onChange={(event) =>
+                setForm((current) =>
+                  current
+                    ? { ...current, mapsEmbedUrl: event.target.value }
+                    : current
+                )
+              }
+              placeholder="https://maps.google.com/maps?q=...&output=embed"
+              className="mt-1 w-full border border-border px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+            />
+          </label>
+          <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            Google Maps directions URL
+            <input
+              value={form.mapsDirectionsUrl ?? ""}
+              onChange={(event) =>
+                setForm((current) =>
+                  current
+                    ? { ...current, mapsDirectionsUrl: event.target.value }
+                    : current
+                )
+              }
+              placeholder="https://www.google.com/maps/dir/?api=1&destination=..."
+              className="mt-1 w-full border border-border px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+            />
+          </label>
+        </div>
 
         <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-muted md:col-span-2">
           Announcement bar

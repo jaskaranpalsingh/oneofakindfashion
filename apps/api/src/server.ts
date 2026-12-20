@@ -1,10 +1,20 @@
 import { createApp } from "./app";
 import { connectDatabase } from "./config/db";
 import { env } from "./config/env";
+import {
+  ensureNotificationIndexes,
+  startEmailOutboxWorker,
+  stopEmailOutboxWorker,
+} from "./services/email-outbox.service";
 import { logger } from "./utils/logger";
 
 async function bootstrap() {
   await connectDatabase();
+  try {
+    await ensureNotificationIndexes();
+  } catch (error) {
+    logger.error("Failed to ensure notification indexes", { error });
+  }
 
   const app = createApp();
   const server = app.listen(env.API_PORT, () => {
@@ -27,10 +37,13 @@ async function bootstrap() {
         "Cloudinary is not configured — using local /uploads storage for product images"
       );
     }
+
+    startEmailOutboxWorker();
   });
 
   const shutdown = async (signal: string) => {
     logger.info("Shutting down API", { signal });
+    stopEmailOutboxWorker();
     server.close(async () => {
       const { disconnectDatabase } = await import("./config/db.js");
       await disconnectDatabase();

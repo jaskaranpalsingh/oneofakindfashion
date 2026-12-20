@@ -5,7 +5,9 @@ import { authRouter } from "./auth.routes";
 import { cartRouter } from "./cart.routes";
 import { categoryRouter } from "./category.routes";
 import { checkoutRouter } from "./checkout.routes";
+import { contactRouter } from "./contact.routes";
 import { healthRouter } from "./health.routes";
+import { newsletterRouter } from "./newsletter.routes";
 import { orderRouter } from "./order.routes";
 import { productRouter } from "./product.routes";
 
@@ -18,6 +20,8 @@ apiRouter.use("/categories", categoryRouter);
 apiRouter.use("/products", productRouter);
 apiRouter.use("/cart", cartRouter);
 apiRouter.use("/checkout", checkoutRouter);
+apiRouter.use("/contact", contactRouter);
+apiRouter.use("/newsletter", newsletterRouter);
 apiRouter.use("/orders", orderRouter);
 apiRouter.use("/admin", adminCatalogueRouter);
 
@@ -39,6 +43,9 @@ apiRouter.get("/settings", async (req, res, next) => {
       province: settings.province,
       postalCode: settings.postalCode,
       country: settings.country,
+      openingHours: settings.openingHours || null,
+      mapsEmbedUrl: settings.mapsEmbedUrl || null,
+      mapsDirectionsUrl: settings.mapsDirectionsUrl || null,
       announcementBarText: settings.announcementBarText,
       currency: settings.currency,
       socialLinks: {

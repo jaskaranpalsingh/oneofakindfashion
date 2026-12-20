@@ -245,6 +245,9 @@ function CheckoutForm() {
   const shippingMethod = form.watch("shippingMethod");
   const province = form.watch("province");
   const postalCode = form.watch("postalCode");
+  const acceptPolicies = form.watch("acceptPolicies");
+  const marketingOptIn = form.watch("marketingOptIn");
+  const saveAddress = form.watch("saveAddress");
   const isPickup = shippingMethod === ShippingMethod.LOCAL_PICKUP;
 
   useEffect(() => {
@@ -476,7 +479,7 @@ function CheckoutForm() {
         firstName: values.firstName,
         lastName: values.lastName,
         company: values.company || undefined,
-        line1: settings?.addressLine1 ?? "1283 Millbourne Road East NW",
+        line1: settings?.addressLine1 ?? "1283 Millbourne Rd E Northwest",
         city: settings?.city ?? "Edmonton",
         province: (settings?.province as CheckoutFormValues["province"]) ?? "AB",
         postalCode: settings?.postalCode ?? "T6W 1L9",
@@ -535,6 +538,7 @@ function CheckoutForm() {
 
       if (
         values.saveAddress &&
+        signedIn &&
         values.shippingMethod !== ShippingMethod.LOCAL_PICKUP &&
         shippingAddress.line1
       ) {
@@ -550,12 +554,24 @@ function CheckoutForm() {
       }
 
       if (values.marketingOptIn) {
-        await fetch(`${getApiBaseUrl()}/api/v1/auth/profile`, {
-          method: "PATCH",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ marketingConsent: true }),
-        }).catch(() => undefined);
+        if (signedIn) {
+          await fetch(`${getApiBaseUrl()}/api/v1/auth/profile`, {
+            method: "PATCH",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ marketingConsent: true }),
+          }).catch(() => undefined);
+        } else if (values.email) {
+          await fetch(`${getApiBaseUrl()}/api/v1/newsletter`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: values.email,
+              source: "checkout",
+            }),
+          }).catch(() => undefined);
+        }
       }
 
       if (json.data.checkoutUrl) {
@@ -785,7 +801,7 @@ function CheckoutForm() {
                     </p>
                     <p className="mt-1">
                       {settings?.addressLine1 ??
-                        "1283 Millbourne Road East NW"}
+                        "1283 Millbourne Rd E Northwest"}
                       <br />
                       {settings?.city ?? "Edmonton"},{" "}
                       {settings?.province ?? "AB"}{" "}
@@ -1039,54 +1055,115 @@ function CheckoutForm() {
               </CheckoutSection>
 
               <CheckoutSection title="Policies" delay={0.16}>
-                <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[#374151]">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 accent-[#003F2D]"
-                    aria-invalid={Boolean(form.formState.errors.acceptPolicies)}
-                    {...form.register("acceptPolicies")}
-                  />
-                  <span>
-                    I agree to the{" "}
-                    <Link href="/shipping-policy" className="underline-offset-2 hover:underline">
-                      shipping
-                    </Link>
-                    ,{" "}
-                    <Link href="/returns" className="underline-offset-2 hover:underline">
-                      returns
-                    </Link>
-                    , and{" "}
-                    <Link href="/privacy-policy" className="underline-offset-2 hover:underline">
-                      privacy
-                    </Link>{" "}
-                    policies.
-                  </span>
-                </label>
-                {form.formState.errors.acceptPolicies?.message ? (
-                  <p className="mt-2 text-[11px] text-[#B91C1C]" role="alert">
-                    {form.formState.errors.acceptPolicies.message}
-                  </p>
-                ) : null}
-                <label className="mt-3 flex items-start gap-2.5 text-[13px] leading-relaxed text-[#6B726E]">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 accent-[#003F2D]"
-                    {...form.register("marketingOptIn")}
-                  />
-                  <span>
-                    Send me occasional updates about new arrivals (optional).
-                  </span>
-                </label>
-                {!isPickup && signedIn ? (
-                  <label className="mt-3 flex items-start gap-2.5 text-[13px] leading-relaxed text-[#6B726E]">
+                <div className="space-y-3">
+                  <label
+                    className={cn(
+                      "flex cursor-pointer items-start gap-2.5 rounded-sm border px-3 py-2.5 text-[13px] leading-relaxed transition",
+                      acceptPolicies
+                        ? "border-[#003F2D]/35 bg-[#003F2D]/[0.03] text-[#374151]"
+                        : "border-transparent text-[#374151]",
+                      form.formState.errors.acceptPolicies &&
+                        "border-[#B91C1C]/40 bg-[#FFF5F5]"
+                    )}
+                  >
                     <input
                       type="checkbox"
                       className="mt-0.5 h-4 w-4 accent-[#003F2D]"
-                      {...form.register("saveAddress")}
+                      aria-invalid={Boolean(form.formState.errors.acceptPolicies)}
+                      {...form.register("acceptPolicies")}
                     />
-                    <span>Save this address for future orders.</span>
+                    <span>
+                      I agree to the{" "}
+                      <Link
+                        href="/shipping-policy"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-[#003F2D] underline underline-offset-2"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        shipping
+                      </Link>
+                      ,{" "}
+                      <Link
+                        href="/returns"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-[#003F2D] underline underline-offset-2"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        returns
+                      </Link>
+                      , and{" "}
+                      <Link
+                        href="/privacy-policy"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-[#003F2D] underline underline-offset-2"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        privacy
+                      </Link>{" "}
+                      policies.
+                    </span>
                   </label>
-                ) : null}
+                  {form.formState.errors.acceptPolicies?.message ? (
+                    <p className="text-[11px] text-[#B91C1C]" role="alert">
+                      {form.formState.errors.acceptPolicies.message}
+                    </p>
+                  ) : null}
+
+                  <label
+                    className={cn(
+                      "flex cursor-pointer items-start gap-2.5 rounded-sm border px-3 py-2.5 text-[13px] leading-relaxed transition",
+                      marketingOptIn
+                        ? "border-[#003F2D]/25 bg-[#003F2D]/[0.03] text-[#374151]"
+                        : "border-transparent text-[#6B726E]"
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 accent-[#003F2D]"
+                      {...form.register("marketingOptIn")}
+                    />
+                    <span>
+                      Send me occasional updates about new arrivals (optional).
+                    </span>
+                  </label>
+
+                  {!isPickup ? (
+                    <label
+                      className={cn(
+                        "flex cursor-pointer items-start gap-2.5 rounded-sm border px-3 py-2.5 text-[13px] leading-relaxed transition",
+                        saveAddress
+                          ? "border-[#003F2D]/25 bg-[#003F2D]/[0.03] text-[#374151]"
+                          : "border-transparent text-[#6B726E]"
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 h-4 w-4 accent-[#003F2D]"
+                        disabled={!signedIn}
+                        {...form.register("saveAddress")}
+                      />
+                      <span>
+                        Save this address for future orders.
+                        {!signedIn ? (
+                          <>
+                            {" "}
+                            <Link
+                              href="/account/login?next=/checkout"
+                              className="font-medium text-[#003F2D] underline underline-offset-2"
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              Sign in
+                            </Link>{" "}
+                            to enable this.
+                          </>
+                        ) : null}
+                      </span>
+                    </label>
+                  ) : null}
+                </div>
               </CheckoutSection>
 
               {error ? (
@@ -1100,7 +1177,7 @@ function CheckoutForm() {
 
               <button
                 type="submit"
-                disabled={pending || cartLoading}
+                disabled={pending || cartLoading || !acceptPolicies}
                 className={cn(
                   "flex h-12 w-full items-center justify-center gap-2 bg-[#003F2D] text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition-colors duration-200",
                   "hover:bg-[#0B513B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C49A36] focus-visible:ring-offset-2",

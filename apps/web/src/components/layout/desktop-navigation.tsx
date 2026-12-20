@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { href: "/shop/lehengas", label: "Lehengas" },
   { href: "/shop/suits", label: "Suits" },
   { href: "/shop/jewellery", label: "Jewellery" },
+  { href: "/shop/mens", label: "Mens" },
   { href: "/shop/new-arrivals", label: "New Arrivals" },
   { href: "/shop/sale", label: "Sale", isSale: true },
   { href: "/about", label: "About Us" },

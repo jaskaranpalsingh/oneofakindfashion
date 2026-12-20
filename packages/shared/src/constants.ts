@@ -9,14 +9,42 @@ export const BRAND = {
 
 export const DEFAULT_STORE = {
   name: BRAND.name,
-  addressLine1: "1283 Millbourne Road East NW",
+  addressLine1: "1283 Millbourne Rd E Northwest",
   city: "Edmonton",
   province: "AB",
-  postalCode: "T6K 1X8",
+  postalCode: "T6K 0W5",
   country: "Canada",
   phone: "587-937-4570",
   email: "Oneofakindfashion11@gmail.com",
+  /** Boutique pin — coordinates load embeds faster than address geocoding. */
+  latitude: 53.46785,
+  longitude: -113.44815,
 } as const;
+
+/**
+ * Build a Google Maps embed src without an API key.
+ *
+ * Important: do NOT use `q=lat,lng(Label)` — that triggers Google Places
+ * “GetPlace” with an invalid Place ID (“Place info couldn't load”).
+ * Use a plain address query (or bare lat,lng) instead.
+ */
+export function buildMapsEmbedUrl(
+  query: string,
+  _coords?: { latitude: number; longitude: number } | null
+) {
+  const q = encodeURIComponent(
+    query.trim() ||
+      "1283 Millbourne Rd E Northwest, Edmonton, AB T6K 0W5, Canada"
+  );
+  // iwloc= suppresses the broken place-details card; pin still shows.
+  return `https://maps.google.com/maps?q=${q}&z=16&hl=en&ie=UTF8&iwloc=&output=embed`;
+}
+
+/** Build Google Maps directions URL for a destination address. */
+export function buildMapsDirectionsUrl(destination: string) {
+  const dest = encodeURIComponent(destination.trim());
+  return `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+}
 
 export const CANADIAN_PROVINCES = [
   { code: "AB", name: "Alberta" },
