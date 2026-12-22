@@ -169,9 +169,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-ivory text-ink">
-      <div className="mx-auto flex min-h-screen max-w-[1600px]">
-        <aside className="hidden w-64 shrink-0 bg-green text-white lg:flex lg:flex-col">
+    <div className="h-dvh overflow-hidden bg-ivory text-ink">
+      <div className="mx-auto flex h-dvh max-w-[1600px] overflow-hidden">
+        <aside className="hidden h-dvh w-64 shrink-0 flex-col overflow-hidden bg-green text-white lg:sticky lg:top-0 lg:flex">
           <div className="border-b border-white/10 px-4 py-5">
             <div className="mx-auto flex h-[4.5rem] w-[4.5rem] items-center justify-center overflow-hidden rounded-md bg-white p-1">
               <BrandLogo href="/admin" size="md" variant="solid" priority />
@@ -180,11 +180,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               Admin Console
             </p>
           </div>
-          <div className="flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             <NavLinks pathname={pathname} />
           </div>
-          <div className="space-y-2 border-t border-white/10 p-4 text-xs text-white/70">
+          <div className="mt-auto shrink-0 space-y-2 border-t border-white/10 p-4 text-xs text-white/70">
             <p className="truncate text-white/90">{user.email}</p>
+            <Link href="/" className="block hover:text-gold">
+              ← View storefront
+            </Link>
             <button
               type="button"
               onClick={() => void logout()}
@@ -193,14 +196,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <LogOut className="h-3.5 w-3.5" />
               Sign out
             </button>
-            <Link href="/" className="block hover:text-gold">
-              ← View storefront
-            </Link>
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-white px-3 py-3 sm:px-6">
+        <div className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
+          <header className="z-30 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-white px-3 py-3 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
@@ -240,7 +240,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 className="absolute inset-0 bg-black/40"
                 onClick={() => setMobileNavOpen(false)}
               />
-              <aside className="absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col bg-green text-white shadow-xl">
+              <aside className="absolute inset-y-0 left-0 flex h-dvh w-[min(20rem,88vw)] flex-col overflow-hidden bg-green text-white shadow-xl">
                 <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
                   <div className="flex items-center gap-3">
                     <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-md bg-white p-1">
@@ -264,13 +264,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     <X className="h-5 w-5" />
                   </button>
                 </div>
-                <div className="flex-1 overflow-y-auto">
+                <div className="min-h-0 flex-1 overflow-y-auto">
                   <NavLinks
                     pathname={pathname}
                     onNavigate={() => setMobileNavOpen(false)}
                   />
                 </div>
-                <div className="space-y-2 border-t border-white/10 p-4 text-xs text-white/70">
+                <div className="mt-auto shrink-0 space-y-2 border-t border-white/10 p-4 text-xs text-white/70">
+                  <Link
+                    href="/"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="block hover:text-gold"
+                  >
+                    ← View storefront
+                  </Link>
                   <button
                     type="button"
                     onClick={() => void logout()}
@@ -279,19 +286,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     <LogOut className="h-3.5 w-3.5" />
                     Sign out
                   </button>
-                  <Link
-                    href="/"
-                    onClick={() => setMobileNavOpen(false)}
-                    className="block hover:text-gold"
-                  >
-                    ← View storefront
-                  </Link>
                 </div>
               </aside>
             </div>
           ) : null}
 
-          <main className="flex-1 overflow-x-hidden p-3 sm:p-6">{children}</main>
+          <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-6">
+            {children}
+          </main>
         </div>
       </div>
     </div>
